@@ -1,6 +1,6 @@
 // BZG Kurye – basit service worker (uygulamanın yüklenebilmesi için)
-var KAP = 'bzg-v1';
-var KABUK = ['./', 'index.html', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png',
+var KAP = 'bzg-v2';
+var KABUK = ['kurye/', 'kurye/index.html', 'kurye/manifest.webmanifest', 'kurye/ikon-192.png', 'kurye/ikon-512.png',
   'yonetim/', 'yonetim/index.html', 'yonetim/manifest.webmanifest', 'yonetim/ikon-192.png', 'yonetim/ikon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(KAP).then(function (c) { return c.addAll(KABUK); }));
