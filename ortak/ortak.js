@@ -207,9 +207,9 @@ function leafletYukle() {
 }
 function haritaHazirla(m) { try { m.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'); } catch (e) { /* yoksay */ } return m; }
 function haritaKatman(L) {
-  return L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
   });
 }
 var RENKLER = ['#0F766E', '#2563EB', '#C2410C', '#7C3AED', '#BE185D', '#15803D', '#B45309', '#0E7490', '#4338CA', '#A21CAF'];
