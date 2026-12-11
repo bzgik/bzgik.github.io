@@ -10,6 +10,7 @@ var S = {
   td: { aralik: 'bugun', veri: null, istek: 0, yukleniyor: false, hata: '' },
   kg: { aralik: 'buay', bas: '', bit: '', veri: null, istek: 0, yukleniyor: false, hata: '' },
   teslim: null,
+  siralama: depo.al('bzg_siralama') || 'rota', // rota: yakından uzağa | mahalle
   yukleniyor: false,
   ilkYukleme: true
 };
@@ -96,6 +97,7 @@ function yukle(ilk) {
     }
     if (ilk || !document.getElementById('ustBar')) ciz(); else arkaPlanCiz();
     konumBaslat();
+    konumlariTamamla();
   }).catch(function (e) {
     if (hataIsle(e, false)) return;
     if (!S.veri) {
@@ -218,6 +220,9 @@ function paketlerHtml() {
   h += '<div class="filtre kaydir">' + on.filter(function (x) { return x[0] === 'hepsi' || x[2]; }).map(function (x) {
     return '<button class="on ' + (S.filtre === x[0] ? 'aktif' : '') + '" data-is="pFiltre" data-f="' + esc(x[0]) + '">' + x[1] + '<small>' + x[2] + '</small></button>';
   }).join('') + '</div>';
+  h += '<div class="sirala"><span>Sırala:</span><button class="' + (S.siralama === 'rota' ? 'aktif' : '') + '" data-is="sirala" data-s="rota">' + IK.yol + ' Yakından uzağa</button>' +
+    '<button class="' + (S.siralama === 'mahalle' ? 'aktif' : '') + '" data-is="sirala" data-s="mahalle">' + IK.liste + ' Mahalleye göre</button></div>';
+  if (S.siralama === 'rota' && !KON.son && !rotaKonumIstendi) { rotaKonumIstendi = true; anlikKonum(8000).then(function (k) { if (k) listeyiTazele(); }); }
   return h + '<div id="pListe">' + paketListeHtml() + '</div>';
 }
 
@@ -229,6 +234,7 @@ function paketListeHtml() {
     return [p.ad, p.mah, p.ilce, p.adres, p.takip, p.tel].join(' ').toLocaleLowerCase('tr').indexOf(q) >= 0;
   });
   if (!list.length) return '<div class="kart bos-mesaj">Aramana uyan paket yok.</div>';
+  if (S.siralama === 'rota') return rotaListeHtml(list);
   var yolda = list.filter(function (p) { return p.durum === 'Dağıtımda'; });
   var olmadi = list.filter(function (p) { return p.durum === 'Teslim edilemedi'; });
   var diger = list.filter(function (p) { return p.durum === 'Kuryede'; });
@@ -247,12 +253,107 @@ function paketListeHtml() {
   return h;
 }
 
+/* ---------- Rota sıralaması: bulunduğun yerden en yakın pakete, oradan bir sonraki en yakına ---------- */
+var ROTA = { sira: {}, mesafe: {}, toplam: 0, basladi: null }, rotaKonumIstendi = false;
+function rotaHesapla() {
+  var aktif = S.veri.paketler.filter(function (p) { return p.durum === 'Kuryede' || p.durum === 'Dağıtımda'; });
+  var konumlu = aktif.filter(function (p) { return p.lat != null && p.lng != null; });
+  var bas = KON.son && Date.now() - KON.son.t < 10 * 60000 ? { lat: KON.son.lat, lng: KON.son.lng } : null;
+  var sira = [], kalan = konumlu.slice(), cur = bas;
+  while (kalan.length) {
+    var en = 0, ed = Infinity;
+    if (cur) kalan.forEach(function (p, i) { var d = mesafe(cur, p); if (d < ed) { ed = d; en = i; } });
+    cur = kalan.splice(en, 1)[0]; sira.push(cur);
+  }
+  if (sira.length > 3 && sira.length <= 300) ikiOpt(sira, bas);
+  ROTA = { sira: {}, mesafe: {}, toplam: 0, basladi: !!bas, liste: sira };
+  var once = bas;
+  sira.forEach(function (p, i) {
+    ROTA.sira[p.id] = i + 1;
+    if (once) { var d = mesafe(once, p); ROTA.mesafe[p.id] = d; ROTA.toplam += d; }
+    once = p;
+  });
+  return ROTA;
+}
+/** Rotadaki çaprazlamaları düzeltir (2-opt, başlangıç noktası sabit). */
+function ikiOpt(r, bas) {
+  var pts = (bas ? [bas] : []).concat(r);
+  var tur = 0, iyilesti = true;
+  while (iyilesti && tur < 6) {
+    iyilesti = false; tur++;
+    for (var i = 0; i < pts.length - 2; i++) {
+      for (var k = i + 2; k < pts.length; k++) {
+        var a = pts[i], b = pts[i + 1], c = pts[k], d = pts[k + 1];
+        var simdi = mesafe(a, b) + (d ? mesafe(c, d) : 0);
+        var yeni = mesafe(a, c) + (d ? mesafe(b, d) : 0);
+        if (yeni + 1 < simdi) {
+          var parca = pts.slice(i + 1, k + 1).reverse();
+          Array.prototype.splice.apply(pts, [i + 1, parca.length].concat(parca));
+          iyilesti = true;
+        }
+      }
+    }
+  }
+  var son = bas ? pts.slice(1) : pts;
+  for (var j = 0; j < son.length; j++) r[j] = son[j];
+}
+function mesafeF(m) { return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (Math.round(m / 100) / 10).toLocaleString('tr-TR') + ' km'; }
+function rotaListeHtml(list) {
+  var R = rotaHesapla();
+  var sirali = list.filter(function (p) { return R.sira[p.id]; }).sort(function (a, b) { return R.sira[a.id] - R.sira[b.id]; });
+  var konumsuz = list.filter(function (p) { return !R.sira[p.id] && p.durum !== 'Teslim edilemedi'; });
+  var olmadi = list.filter(function (p) { return p.durum === 'Teslim edilemedi'; });
+  var h = '';
+  if (sirali.length) {
+    h += '<div class="rota-bilgi">' + IK.yol + '<span>' + (R.basladi ?
+      'Bulunduğun yerden başlayarak en yakından en uzağa sıralandı' + (R.toplam ? ' · toplam ~' + mesafeF(R.toplam) + ' (kuş uçuşu)' : '') :
+      'Konumun alınamadığı için sıra ilk paketten başlıyor. <button class="metin-btn" data-is="rotaKonum">Konumumu al</button>') + '</span></div>';
+    h += sirali.map(pkartHtml).join('');
+  }
+  if (konumsuz.length) {
+    h += '<div class="grup-bas"><span>' + (GEO.calisiyor ? 'Adresler haritaya yerleştiriliyor…' : 'Adresi haritada bulunamayanlar') + '</span><span>' + konumsuz.length + '</span></div>' + konumsuz.map(pkartHtml).join('');
+  }
+  if (olmadi.length) h += '<div class="grup-bas"><span>Teslim edilemeyenler</span><span>' + olmadi.length + '</span></div>' + olmadi.map(pkartHtml).join('');
+  return h;
+}
+
+/* Adresi henüz konuma çevrilmemiş paketleri arka planda konumla (sıralama ve harita için) */
+var GEO = { calisiyor: false, bitti: {} };
+function konumlariTamamla() {
+  if (GEO.calisiyor || !S.veri || !token()) return;
+  var eksik = S.veri.paketler.filter(function (p) { return p.lat == null && String(p.adres || '').trim().length >= 5 && !GEO.bitti[p.id] && p.durum !== 'Teslim edilemedi'; });
+  if (!eksik.length) return;
+  GEO.calisiyor = true;
+  var tur = 0;
+  function adim() {
+    return api('kuryeHarita', token()).then(function (r) {
+      var m = {};
+      r.paketler.forEach(function (x) { m[x.id] = x; });
+      if (S.veri) S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; } });
+      tur++;
+      if (r.kalan > 0 && !r.dolu && tur < 12) return adim();
+      if (S.veri) S.veri.paketler.forEach(function (p) { if (p.lat == null) GEO.bitti[p.id] = true; });
+    });
+  }
+  adim().catch(function () { /* sonra tekrar denenir */ }).then(function () {
+    GEO.calisiyor = false;
+    listeyiTazele();
+  });
+}
+function listeyiTazele() {
+  var l = document.getElementById('pListe');
+  if (l && S.sekme === 'paketler') l.innerHTML = paketListeHtml();
+}
+
 function pkartHtml(p) {
   var cls = { 'Dağıtımda': 'yolda', 'Teslim edilemedi': 'olmadi' }[p.durum] || '';
   var alt = '';
   if (p.durum === 'Dağıtımda') alt = paketChip(p.durum);
   if (p.durum === 'Teslim edilemedi') alt = paketChip(p.durum) + (p.sebep ? ' <span>' + esc(p.sebep) + '</span>' : '');
+  var no = S.siralama === 'rota' && ROTA.sira[p.id];
+  if (no && ROTA.mesafe[p.id] != null) alt = '<span class="chip c-pasif">' + esc(mesafeF(ROTA.mesafe[p.id])) + (no === 1 ? ' uzakta' : ' sonra') + '</span>' + (alt ? ' ' + alt : '');
   return '<div class="pkart ' + cls + '" data-is="pDetay" data-id="' + esc(p.id) + '" role="button" tabindex="0">' +
+    (no ? '<div class="sira-no">' + no + '</div>' : '') +
     '<div class="govde"><div class="ad' + (p.ad ? '' : ' bos') + '">' + esc(p.ad || 'İsimsiz paket · ' + p.takip) + '</div>' +
     '<div class="semt">' + esc(semt(p) || p.adres || 'Adres bilgisi yok') + '</div>' +
     (alt ? '<div class="alt">' + alt + '</div>' : '') + '</div>' +
@@ -539,9 +640,18 @@ function haritaVeri(tekrar) {
   api('kuryeHarita', token()).then(function (r) {
     H.katman.clearLayers();
     var sinir = [];
+    if (S.veri) {
+      var m = {};
+      r.paketler.forEach(function (x) { m[x.id] = x; });
+      S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; } });
+      var R = rotaHesapla();
+      var cizgi = (R.basladi && KON.son ? [[KON.son.lat, KON.son.lng]] : []).concat((R.liste || []).map(function (p) { return [p.lat, p.lng]; }));
+      if (cizgi.length > 1) L.polyline(cizgi, { color: '#0F766E', weight: 3, opacity: 0.7, dashArray: '6 8' }).addTo(H.katman);
+    }
     r.paketler.forEach(function (p, i) {
       var renk = p.durum === 'Dağıtımda' ? '#D97706' : (p.durum === 'Teslim edilemedi' ? '#B91C1C' : '#3730A3');
-      var ikon = L.divIcon({ className: '', html: '<div class="paket-pin" style="background:' + renk + '"><i>' + (i + 1) + '</i></div>', iconSize: [26, 26], iconAnchor: [4, 26], popupAnchor: [9, -24] });
+      var no = ROTA.sira[p.id] || (p.durum === 'Teslim edilemedi' ? '!' : '•');
+      var ikon = L.divIcon({ className: '', html: '<div class="paket-pin" style="background:' + renk + '"><i>' + no + '</i></div>', iconSize: [26, 26], iconAnchor: [4, 26], popupAnchor: [9, -24] });
       L.marker([p.lat, p.lng], { icon: ikon }).addTo(H.katman).bindPopup('<b>' + esc(p.ad || 'İsimsiz paket') + '</b><br><span style="color:#5B5B57">' + esc(semt(p)) + '</span><br>' +
         '<button class="btn kucuk mt8" data-is="pDetay" data-id="' + esc(p.id) + '">Paketi aç</button>');
       sinir.push([p.lat, p.lng]);
@@ -554,7 +664,7 @@ function haritaVeri(tekrar) {
     if (!toplam) t = 'Üzerinde paket yok';
     bilgi.textContent = t;
     if (KON.son) sinir.push([KON.son.lat, KON.son.lng]);
-    if (H.ilk && sinir.length) { H.ilk = false; H.harita.fitBounds(sinir, { padding: [50, 50], maxZoom: 15 }); }
+    if (H.ilk && sinir.length) { H.ilk = false; H.harita.invalidateSize(); H.harita.fitBounds(sinir, { padding: [50, 50], maxZoom: 15 }); }
   }).catch(function (e) { if (!hataIsle(e, false)) bilgi.textContent = hataMetni(e); });
 }
 function haritaBenim() {
@@ -1016,6 +1126,10 @@ document.addEventListener('click', function (e) {
     case 'yenile': yukle(true); break;
     case 'sekme': sekmeAc(b.getAttribute('data-s')); break;
     case 'pFiltre': S.filtre = b.getAttribute('data-f'); icerikCiz(); break;
+    case 'sirala': S.siralama = b.getAttribute('data-s'); depo.koy('bzg_siralama', S.siralama); icerikCiz(); break;
+    case 'rotaKonum':
+      anlikKonum(10000).then(function (k) { if (k) listeyiTazele(); else konumYardim(); });
+      break;
     case 'pDetay': if (H.harita) H.harita.closePopup(); detayAc(id); break;
     case 'ara': { e.stopPropagation(); var p = paketBul(id); if (p) aramaSor(p.ad, p.tel); break; }
     case 'aramaYap': setTimeout(modalKapat, 300); break;
