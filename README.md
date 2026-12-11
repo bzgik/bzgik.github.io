@@ -1,6 +1,8 @@
 # BZG Kurye
 
-BZG İnsan Kaynakları kurye giriş-çıkış ve paket takip uygulamasının telefona yüklenebilir sürümü.
+- `kurye/` – kurye uygulaması (Harita, Paketler, Teslim edilenler, Hesabım)
+- `yonetim/` – yönetim paneli (canlı harita, paketler, Excel yükleme, mesailer, ödemeler)
+- `takip/` – müşteri "Paketim nerede?" sayfası (`/takip/?k=KOD`)
+- `ortak/` – ortak görünüm ve yardımcılar
 
-- Kurye: https://bzgik.github.io/ (kurye/ klasörüne yönlenir)
-- Yönetim: https://bzgik.github.io/yonetim/
+Veriler Google Apps Script üzerinden Google Tablosu'nda tutulur (`ortak/ortak.js` içindeki `BZG.API`).

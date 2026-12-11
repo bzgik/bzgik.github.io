@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paketim nerede? · BZG</title>
+<meta name="description" content="BZG ile gelen paketinizin durumunu ve kuryenizin konumunu takip edin.">
+<meta name="theme-color" content="#F6F5F2">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../kurye/ikon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak/ortak.css?v=20">
+<style>
+.kap{padding-top:22px}
+.durum-baslik{display:flex;gap:14px;align-items:center}
+.durum-ikon{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.durum-ikon svg{width:28px;height:28px}
+.durum-baslik h1{font-size:21px;margin:0 0 2px}
+.adimlar-cizgi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:18px 0 4px}
+.adimlar-cizgi div{text-align:center;font-size:11.5px;font-weight:600;color:var(--gri2)}
+.adimlar-cizgi div::before{content:'';display:block;height:6px;border-radius:999px;background:#E4E2DC;margin-bottom:7px}
+.adimlar-cizgi div.tamam{color:var(--ana-koyu)}
+.adimlar-cizgi div.tamam::before{background:var(--ana)}
+.adimlar-cizgi.hata div.tamam:last-child::before{background:var(--hata)}
+.harita-kutu{position:relative;height:300px;border-radius:16px;overflow:hidden;border:1px solid var(--cizgi);margin-bottom:14px;background:#E5E3DD}
+#tHarita{position:absolute;inset:0}
+.harita-not{position:absolute;left:10px;bottom:10px;z-index:500;background:#fff;border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.bilgi-satir{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--cizgi);font-size:15px}
+.bilgi-satir:last-child{border-bottom:0}
+.bilgi-satir span{color:var(--gri)}
+.bilgi-satir b{text-align:right}
+.olaylar{list-style:none;margin:0;padding:0}
+.olaylar li{position:relative;padding:0 0 14px 24px;font-size:15px;font-weight:600}
+.olaylar li::before{content:'';position:absolute;left:5px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--ana)}
+.olaylar li::after{content:'';position:absolute;left:9.5px;top:18px;bottom:0;width:1px;background:var(--cizgi)}
+.olaylar li:last-child::after{display:none}
+.olaylar small{display:block;font-weight:400;color:var(--gri);font-size:13px}
+.alt-not{text-align:center;font-size:12px;color:var(--gri2);margin-top:18px}
+</style>
+</head>
+<body>
+<div id="app" class="kap"><div class="yukleniyor" style="padding-top:28vh"><span class="donuyor"></span></div></div>
+<div id="modal" class="modal gizli"><div class="modal-kutu" id="modalIc"></div></div>
+<div id="bildirim" class="bildirim gizli" role="status"></div>
+<script src="../ortak/ortak.js?v=20"></script>
+<script>
+var $app = document.getElementById('app');
+var kod = (new URLSearchParams(location.search).get('k') || '').trim();
+var T = { veri: null, harita: null, isaret: null, zaman: null, ilkHarita: true };
+
+function bas() {
+  return '<div class="ust">' + logoHtml('PAKETİM NEREDE?') + '</div>';
+}
+function kodFormu(hata) {
+  $app.innerHTML = bas() + '<div class="kart"><h2>Paketinizi takip edin</h2><p class="soluk">Size gönderilen takip linkindeki kodu yazın.</p>' +
+    '<form id="fKod"><label for="kKod">Takip kodu</label><input id="kKod" autocapitalize="characters" autocomplete="off" placeholder="Örn. K7M2Q9XA" value="' + esc(kod) + '">' +
+    '<button class="btn mt" type="submit">Takip et</button><div id="kHata">' + (hata ? '<div class="hata-mesaj">' + esc(hata) + '</div>' : '') + '</div></form></div>';
+  document.getElementById('fKod').addEventListener('submit', function (e) {
+    e.preventDefault();
+    kod = document.getElementById('kKod').value.trim();
+    if (!kod) return;
+    history.replaceState(null, '', '?k=' + encodeURIComponent(kod));
+    $app.innerHTML = '<div class="yukleniyor" style="padding-top:28vh"><span class="donuyor"></span></div>';
+    yukle();
+  });
+}
+function yukle() {
+  return api('takipBilgi', kod).then(function (d) {
+    T.veri = d; ciz();
+    clearTimeout(T.zaman);
+    if (d.durum !== 'Teslim edildi' && d.durum !== 'İptal') T.zaman = setTimeout(yukle, 30000);
+  }).catch(function (e) {
+    if (!T.veri) kodFormu(hataMetni(e)); else bildir(hataMetni(e));
+  });
+}
+var BILGI = {
+  'Depoda': ['Paketiniz hazırlanıyor', 'Paketiniz depomuzda, kısa süre içinde kuryeye verilecek.', '#F1F0EC', '#44403C', 'depo'],
+  'Kuryede': ['Paketiniz kuryede', 'Paketiniz dağıtım için kuryeye verildi.', 'var(--mavi-acik)', 'var(--mavi)', 'paket'],
+  'Dağıtımda': ['Kuryeniz yolda!', 'Paketiniz dağıtımda, kısa süre içinde kapınızda olacak.', 'var(--uyari-acik)', 'var(--uyari)', 'yol'],
+  'Teslim edildi': ['Paketiniz teslim edildi', '', 'var(--ana-acik)', 'var(--ana-koyu)', 'tikDaire'],
+  'Teslim edilemedi': ['Teslimat yapılamadı', 'Kuryeniz tekrar deneyecek ya da sizinle iletişime geçecek.', 'var(--hata-acik)', 'var(--hata)', 'uyari'],
+  'İptal': ['Gönderi iptal edildi', 'Bu gönderi iptal edildi. Sorunuz varsa bize ulaşın.', '#F1F0EC', '#44403C', 'x']
+};
+function ciz() {
+  var d = T.veri, b = BILGI[d.durum] || BILGI['Depoda'];
+  var alt = b[1];
+  if (d.durum === 'Kuryede' && d.kurye) alt = 'Paketiniz dağıtım için kuryeye verildi. Kuryeniz: ' + d.kurye.ad + '.';
+  if (d.durum === 'Dağıtımda' && d.kurye) alt = 'Kuryeniz ' + d.kurye.ad + ' yolda, paketiniz kısa süre içinde kapınızda.';
+  if (d.durum === 'Teslim edildi' && d.teslim) alt = d.teslim.zaman + (d.teslim.alan ? ' · Teslim alan: ' + d.teslim.alan : '');
+  if (d.durum === 'Teslim edilemedi' && d.sebep) alt = d.sebep + '. ' + b[1];
+  var adim = { 'Depoda': 1, 'Kuryede': 2, 'Dağıtımda': 3, 'Teslim edilemedi': 3, 'Teslim edildi': 4, 'İptal': 0 }[d.durum] || 1;
+  var h = bas() + '<div class="kart"><div class="durum-baslik"><div class="durum-ikon" style="background:' + b[2] + ';color:' + b[3] + '">' + IK[b[4]] + '</div>' +
+    '<div><h1>' + esc(b[0]) + '</h1><p class="soluk" style="margin:0">' + esc(alt) + '</p></div></div>';
+  if (d.durum !== 'İptal') {
+    h += '<div class="adimlar-cizgi' + (d.durum === 'Teslim edilemedi' ? ' hata' : '') + '">' + ['Hazırlanıyor', 'Kuryede', 'Dağıtımda', 'Teslim edildi'].map(function (x, i) {
+      return '<div class="' + (i < adim ? 'tamam' : '') + '">' + x + '</div>';
+    }).join('') + '</div>';
+  }
+  h += '</div>';
+  if (d.konum) h += '<div class="harita-kutu" id="haritaKutu"><div id="tHarita"></div><div class="harita-not" id="hNot">Kurye konumu · ' + esc(once(d.konum.t)) + '</div></div>';
+  h += '<div class="kart"><h2>Gönderi bilgileri</h2>' +
+    (d.ad ? '<div class="bilgi-satir"><span>Alıcı</span><b>' + esc(d.ad) + '</b></div>' : '') +
+    (d.mah || d.ilce ? '<div class="bilgi-satir"><span>Teslimat bölgesi</span><b>' + esc([d.mah, d.ilce].filter(function (x) { return x; }).join(' · ')) + '</b></div>' : '') +
+    (d.takipNo ? '<div class="bilgi-satir"><span>Takip no</span><b>' + esc(d.takipNo) + '</b></div>' : '') +
+    (d.kurye ? '<div class="bilgi-satir"><span>Kuryeniz</span><b>' + esc(d.kurye.ad) + (d.kurye.arac ? ' · ' + esc(d.kurye.arac) : '') + '</b></div>' : '') + '</div>';
+  if (d.olaylar && d.olaylar.length) {
+    h += '<div class="kart"><h2>Gönderi hareketleri</h2><ul class="olaylar">' + d.olaylar.slice().reverse().map(function (o) {
+      return '<li>' + esc(o.metin) + '<small>' + esc(o.zaman) + '</small></li>';
+    }).join('') + '</ul></div>';
+  }
+  if (d.destek) {
+    var wa = waLink(d.destek, 'Merhaba, ' + location.href + ' takip linkindeki paketim hakkında bilgi almak istiyorum.');
+    h += '<div class="kart"><h2>Sorunuz mu var?</h2><p class="soluk">BZG müşteri hizmetleri: <b style="color:var(--yazi)">' + esc(telGoster(d.destek)) + '</b></p>' +
+      '<div class="iki"><a class="btn ikincil" href="' + esc(telLink(d.destek)) + '">' + IK.tel + ' Ara</a>' +
+      (wa ? '<a class="btn ikincil" href="' + esc(wa) + '" target="_blank" rel="noopener">' + IK.whatsapp + ' WhatsApp</a>' : '') + '</div></div>';
+  }
+  h += '<p class="alt-not">Bu sayfa 30 saniyede bir kendiliğinden yenilenir.<br>BZG İnsan Kaynakları</p>';
+  var harita = T.harita;
+  if (harita) { harita.remove(); T.harita = null; T.isaret = null; }
+  $app.innerHTML = h;
+  if (d.konum) haritaCiz();
+}
+function haritaCiz() {
+  var k = T.veri.konum;
+  leafletYukle().then(function () {
+    if (!document.getElementById('tHarita')) return;
+    T.harita = haritaHazirla(L.map('tHarita', { zoomControl: true, scrollWheelZoom: false }).setView([k.lat, k.lng], 15));
+    haritaKatman(L).addTo(T.harita);
+    T.isaret = L.marker([k.lat, k.lng], { icon: L.divIcon({ className: '', html: '<div class="kurye-pin" style="background:#0F766E">' + IK.kurye.replace('<svg', '<svg style="width:20px;height:20px;margin-top:6px"') + '</div>', iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(T.harita);
+  }).catch(function () { var n = document.getElementById('hNot'); if (n) n.textContent = 'Harita yüklenemedi'; });
+}
+if (kod) yukle(); else kodFormu();
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && T.veri && kod) yukle(); });
+</script>
+</body></html>

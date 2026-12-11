@@ -8,24 +8,28 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BZG Kurye">
-<style>
-html,body{margin:0;height:100%;background:#F6F5F2}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
-#acilis{position:fixed;inset:0;z-index:2;background:#F6F5F2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,sans-serif;color:#111111;opacity:1;transition:opacity .3s}
-#acilis b{font:800 64px/1 system-ui,sans-serif;letter-spacing:-.06em}
-#acilis b span{color:#0F766E}
-#acilis small{opacity:.6;font-size:15px}
-</style></head>
-<body>
-<div id="acilis"><b>bzg<span>.</span></b><small>Yükleniyor…</small></div>
-<iframe id="uyg" title="BZG Kurye" allow="camera; clipboard-write" src="https://script.google.com/macros/s/AKfycbzFpr7xUlj-qtS5ivLnsMg8tzy-jGUl7V-uIslMPbIy4vE9_saVD-lbCAk2Zaf278Mg/exec"></iframe>
-<script>
-document.getElementById('uyg').addEventListener('load', function () {
-  var a = document.getElementById('acilis');
-  if (!a) return;
-  a.style.opacity = 0;
-  setTimeout(function () { a.remove(); }, 300);
-});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js');
-</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak/ortak.css?v=20">
+<link rel="stylesheet" href="kurye.css?v=20">
+</head>
+<body class="kurye">
+<div id="app"><div class="yukleniyor" style="padding-top:32vh"><div class="logo" style="font-size:54px">bzg<span>.</span></div><p class="soluk mt">Yükleniyor…</p></div></div>
+<div id="haritaKap" class="harita-kap gizli">
+  <div id="kHarita"></div>
+  <div class="harita-ust">
+    <div class="harita-bilgi" id="hBilgi">Harita yükleniyor…</div>
+    <div class="harita-dugmeler">
+      <button class="ikon-btn" data-is="hKonumum" aria-label="Konumuma git"></button>
+      <button class="ikon-btn" data-is="hYenile" aria-label="Yenile"></button>
+    </div>
+  </div>
+</div>
+<div id="modal" class="modal gizli"><div class="modal-kutu" id="modalIc" role="dialog" aria-modal="true"></div></div>
+<div id="bildirim" class="bildirim gizli" role="status" aria-live="polite"></div>
+<input type="file" id="fotoInput" accept="image/*" capture="environment" class="gizli">
+<script src="../ortak/ortak.js?v=20"></script>
+<script src="kurye.js?v=20"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js');</script>
 </body></html>
