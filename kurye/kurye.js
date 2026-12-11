@@ -357,7 +357,9 @@ function pkartHtml(p) {
     '<div class="govde"><div class="ad' + (p.ad ? '' : ' bos') + '">' + esc(p.ad || 'İsimsiz paket · ' + p.takip) + '</div>' +
     '<div class="semt">' + esc(semt(p) || p.adres || 'Adres bilgisi yok') + '</div>' +
     (alt ? '<div class="alt">' + alt + '</div>' : '') + '</div>' +
-    '<button class="ikon-btn ana-acik yuvarlak" data-is="ara" data-id="' + esc(p.id) + '" aria-label="' + esc((p.ad || 'Müşteri') + ' ara') + '">' + IK.tel + '</button></div>';
+    '<div class="pk-dugmeler">' +
+    (p.adres || p.lat != null ? '<a class="ikon-btn ana-acik yuvarlak" data-is="konumAc" href="' + esc(haritaLink(p)) + '" target="_blank" rel="noopener" aria-label="' + esc((p.ad || 'Paket') + ' konumunu haritada aç') + '">' + IK.konum + '</a>' : '') +
+    '<button class="ikon-btn ana-acik yuvarlak" data-is="ara" data-id="' + esc(p.id) + '" aria-label="' + esc((p.ad || 'Müşteri') + ' ara') + '">' + IK.tel + '</button></div></div>';
 }
 
 /* ---------- Arama (onaylı) ---------- */
@@ -1132,6 +1134,7 @@ document.addEventListener('click', function (e) {
       break;
     case 'pDetay': if (H.harita) H.harita.closePopup(); detayAc(id); break;
     case 'ara': { e.stopPropagation(); var p = paketBul(id); if (p) aramaSor(p.ad, p.tel); break; }
+    case 'konumAc': break; // bağlantı harita uygulamasını açar, paket detayı açılmasın
     case 'aramaYap': setTimeout(modalKapat, 300); break;
     case 'destekAra': aramaSor('BZG müşteri hizmetleri', S.veri.destek); break;
     case 'yolda': yoldaYap(id, b); break;
