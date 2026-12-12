@@ -112,3 +112,14 @@ body.secim-var{padding-bottom:150px}
   .toplu-bar{bottom:calc(var(--alt) + 8px)!important}
   body.secim-var{padding-bottom:calc(var(--alt) + 160px)}
 }
+/* Bölgeler */
+.b-ekle h3{margin:0 0 10px}
+.b-ekle-satir{display:grid;grid-template-columns:1.3fr 1fr 1.2fr auto;gap:8px}
+.b-ekle-satir input,.b-ekle-satir select{min-height:44px;font-size:15px;padding:8px 12px}
+@media (max-width:640px){.b-ekle-satir{grid-template-columns:1fr 1fr}.b-ekle-satir .btn{grid-column:1/-1;width:100%}}
+.b-satir{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--cizgi);border-radius:14px;padding:10px 12px 10px 14px;margin-bottom:8px}
+.b-ad{flex:1;min-width:0}
+.b-ad b{display:block;font-size:15px}
+.b-ad span{font-size:12.5px;color:var(--gri)}
+.b-satir select{width:auto;max-width:52%;min-height:42px;font-size:14px;padding:6px 10px}
+.b-satir select.secili{border-color:var(--ana);background:#F0FDFA;font-weight:700}
