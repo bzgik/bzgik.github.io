@@ -91,16 +91,26 @@ function donemHtml() {
   }).join('');
   if (Y.aralik === 'ozel') h += '<input type="date" id="yBas" value="' + Y.bas + '" aria-label="Başlangıç"> – <input type="date" id="yBit" value="' + Y.bit + '" aria-label="Bitiş"><button class="btn kucuk" data-is="yOzelUygula">Göster</button>';
   h += '</div>';
+  var c = canliToplam();
+  var canliNot = c.paket ? '<div class="a">açık mesaideki ' + sayiF(c.paket) + ' paket dahil</div>' : '';
   h += '<div class="istat genis">' +
     '<div class="kutu"><div class="e">SAHADA ŞU AN</div><div class="d">' + d.sahada.length + '</div><div class="a">kurye mesaide</div></div>' +
-    '<div class="kutu"><div class="e">PAKET</div><div class="d">' + sayiF(o.paket) + '</div><div class="a">' + o.mesai + ' kapanan mesai</div></div>' +
-    '<div class="kutu"><div class="e">MÜŞTERİDEN ALINACAK</div><div class="d">' + esc(tl(o.ciro)) + '</div></div>' +
-    '<div class="kutu"><div class="e">KURYELERE ÖDENECEK</div><div class="d">' + esc(tl(o.kazanc)) + '</div></div>' +
-    '<div class="kutu ana"><div class="e">ŞİRKET KAZANCI</div><div class="d">' + esc(tl(o.sirket)) + '</div></div>' +
+    '<div class="kutu"><div class="e">TESLİM EDİLEN PAKET</div><div class="d">' + sayiF(o.paket + c.paket) + '</div><div class="a">' + o.mesai + ' kapanan mesai' + (c.paket ? ' + ' + sayiF(c.paket) + ' canlı' : '') + '</div></div>' +
+    '<div class="kutu"><div class="e">MÜŞTERİDEN ALINACAK</div><div class="d">' + esc(tl(o.ciro + c.kurye + c.sirket)) + '</div>' + canliNot + '</div>' +
+    '<div class="kutu"><div class="e">KURYELERE ÖDENECEK</div><div class="d">' + esc(tl(o.kazanc + c.kurye)) + '</div>' + canliNot + '</div>' +
+    '<div class="kutu ana"><div class="e">ŞİRKET KAZANCI</div><div class="d">' + esc(tl(o.sirket + c.sirket)) + '</div>' + canliNot + '</div>' +
     '<div class="kutu' + (o.bekleyen ? ' vurgu' : '') + '"><div class="e">ONAY BEKLEYEN</div><div class="d">' + o.bekleyen + '</div><div class="a">kayıt</div></div></div>';
   return h;
 }
 
+/** Henüz kapanmamış mesailerde teslim edilen paketler (seçili tarih aralığında başlayan mesailer). */
+function canliToplam(kuryeId) {
+  var d = Y.veri, a = d.ayar, n = 0;
+  d.mesailer.forEach(function (m) {
+    if (m.durum === 'Mesaide' && (!kuryeId || m.kuryeId === kuryeId)) n += m.canliPaket || 0;
+  });
+  return { paket: n, kurye: Math.round(n * a.kuryeUcret * 100) / 100, sirket: Math.round(n * a.sirketPay * 100) / 100 };
+}
 function kuryeAdi(id) { var k = (Y.veri ? Y.veri.kuryeler : []).filter(function (x) { return x.id === id; })[0]; return k ? k.ad : ''; }
 function mesaiChip(durum, odeme) {
   var c = { 'Mesaide': 'c-acik', 'Onay bekliyor': 'c-bekliyor', 'Onaylandı': 'c-onay', 'Reddedildi': 'c-red' }[durum] || 'c-pasif';
@@ -654,7 +664,9 @@ function yMesailer() {
     h += '<tr><td>' + esc(m.tarihGoster) + '</td><td><b>' + esc(m.kurye) + '</b>' + (m.not ? '<br><span class="soluk">' + esc(m.not) + '</span>' : '') + '</td>' +
       '<td>' + esc(m.giris) + '</td><td>' + esc(m.cikis || '–') + (m.cikisTarih && m.cikisTarih !== m.tarihGoster ? ' <span class="soluk">(' + esc(m.cikisTarih) + ')</span>' : '') + '</td>' +
       '<td>' + (acik ? gecen(m.girisMs) : sureF(m.sure)) + '</td>' +
-      '<td class="sayi">' + (acik ? sayiF(m.canliPaket || 0) + ' <span class="soluk">(sürüyor)</span>' : sayiF(m.paket)) + '</td><td class="sayi">' + (acik ? '–' : esc(tl(m.kazanc))) + '</td><td class="sayi">' + (acik ? '–' : esc(tl(m.sirket))) + '</td>' +
+      '<td class="sayi">' + (acik ? sayiF(m.canliPaket || 0) + ' <span class="soluk">(sürüyor)</span>' : sayiF(m.paket)) + '</td>' +
+      '<td class="sayi">' + esc(tl(acik ? (m.canliPaket || 0) * d.ayar.kuryeUcret : m.kazanc)) + '</td>' +
+      '<td class="sayi">' + esc(tl(acik ? (m.canliPaket || 0) * d.ayar.sirketPay : m.sirket)) + '</td>' +
       '<td>' + mesaiChip(m.durum, m.odeme) + '</td><td><div class="islem">' +
       (m.foto ? '<button class="btn ikincil kucuk" data-is="fotoGoster" data-u="' + esc(m.foto) + '" data-ad="' + esc(m.kurye) + '">Fotoğraf</button>' : '') +
       (acik ? '<button class="btn kucuk" data-is="yKapat" data-id="' + esc(m.id) + '">Kapat</button>' :
@@ -674,6 +686,8 @@ function yKuryeler() {
   if (!liste.length) return h + '<div class="kart bos-mesaj">Kayıtlı kurye yok. Kuryeler ' + esc(d.kuryeLink) + ' adresinden kayıt olur.</div>';
   h += '<div class="tablo-kap"><table><thead><tr><th>Kurye</th><th>Telefon</th><th>Araç</th><th>Durum</th><th class="sayi">Elindeki paket</th><th class="sayi">Mesai</th><th class="sayi">Süre</th><th class="sayi">Paket</th><th class="sayi">Kurye kazancı</th><th class="sayi">Şirket kazancı</th><th>İşlem</th></tr></thead><tbody>';
   liste.forEach(function (k) {
+    var c = canliToplam(k.id);
+    k = Object.assign({}, k, { paket: k.paket + c.paket, kazanc: k.kazanc + c.kurye, sirket: k.sirket + c.sirket });
     h += '<tr><td><b>' + esc(k.ad) + '</b><br><span class="soluk">Kayıt: ' + esc(k.kayit) + '</span></td><td>' + (telLink(k.tel) ? '<a href="' + esc(telLink(k.tel)) + '" style="color:inherit">' + esc(telGoster(k.tel)) + '</a>' : '') + '</td><td>' + esc(k.arac) + '</td>' +
       '<td>' + (k.durum === 'Pasif' ? '<span class="chip c-pasif">Pasif</span>' : '<span class="chip c-onay">Aktif</span>') + (k.sahada ? ' <span class="chip c-acik">Mesaide</span>' : '') + '</td>' +
       '<td class="sayi">' + sayiF(k.elde || 0) + '</td><td class="sayi">' + k.mesai + '</td><td class="sayi">' + sureF(k.dk) + '</td><td class="sayi">' + sayiF(k.paket) + '</td><td class="sayi">' + esc(tl(k.kazanc)) + '</td><td class="sayi">' + esc(tl(k.sirket)) + '</td>' +
