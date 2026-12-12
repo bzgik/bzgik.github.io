@@ -65,16 +65,22 @@ function ciz() {
   var y = window.scrollY;
   haritaDepola();
   var h = '<div class="kap genis"><div class="y-ust">' + logoHtml('YÖNETİM PANELİ') +
-    '<div class="ust-sag"><button class="btn ikincil kucuk" data-is="yYenile">' + IK.yenile + ' Yenile</button>' +
-    '<button class="btn ikincil kucuk" data-is="yCikis">Çıkış</button></div></div>';
-  if (d.ayar.varsayilanSifre) h += '<div class="uyari-bant">Yönetici şifresi hâlâ varsayılan (1234). Ayarlar sekmesinden hemen değiştirin.</div>';
+    '<div class="ust-sag"><button class="ikon-btn" data-is="yYenile" aria-label="Yenile" title="Yenile">' + IK.yenile + '</button>' +
+    '<button class="ikon-btn' + (Y.sekme === 'ayarlar' ? ' ana' : '') + '" data-is="ySekme" data-s="ayarlar" aria-label="Ayarlar" title="Ayarlar">' + IK.ayar + '</button>' +
+    '<button class="ikon-btn" data-is="yCikis" aria-label="Çıkış" title="Çıkış">' + IK.cikis + '</button></div></div>';
+  if (d.ayar.varsayilanSifre) h += '<div class="uyari-bant" data-is="ySekme" data-s="ayarlar" style="cursor:pointer">Yönetici şifresi hâlâ varsayılan (1234). Değiştirmek için dokun.</div>';
   var po = d.paketOzet || {};
   var aktifPaket = (po.depoda || 0) + (po.kuryede || 0) + (po.dagitimda || 0) + (po.olmadi || 0);
-  var sekmeler = [['harita', 'Canlı harita (' + d.sahada.length + ')'], ['paketler', 'Paketler (' + aktifPaket + ')'], ['mesailer', 'Mesailer'],
-    ['kuryeler', 'Kuryeler (' + d.kuryeler.length + ')'], ['odemeler', 'Ödemeler'], ['ayarlar', 'Ayarlar']];
-  h += '<div class="sekme">' + sekmeler.map(function (s) {
-    return '<button data-is="ySekme" data-s="' + s[0] + '" class="' + (Y.sekme === s[0] ? 'aktif' : '') + '">' + esc(s[1]) + '</button>';
+  var sekmeler = [['harita', 'Harita', IK.harita, d.sahada.length, 'Canlı harita'], ['paketler', 'Paketler', IK.paket, aktifPaket],
+    ['mesailer', 'Mesailer', IK.saat, d.ozet.bekleyen], ['kuryeler', 'Kuryeler', IK.kurye, 0], ['odemeler', 'Ödemeler', IK.cuzdan, 0]];
+  // Geniş ekranda üstte sekmeler, telefonda altta simgeli menü
+  h += '<div class="sekme ust-sekme">' + sekmeler.map(function (s) {
+    return '<button data-is="ySekme" data-s="' + s[0] + '" class="' + (Y.sekme === s[0] ? 'aktif' : '') + '">' + esc(s[4] || s[1]) + (s[3] ? ' (' + s[3] + ')' : '') + '</button>';
   }).join('') + '</div>';
+  h += '<nav class="y-alt"><div class="ic">' + sekmeler.map(function (s) {
+    return '<button data-is="ySekme" data-s="' + s[0] + '" class="' + (Y.sekme === s[0] ? 'aktif' : '') + '"' + (Y.sekme === s[0] ? ' aria-current="page"' : '') + '>' + s[2] +
+      '<span>' + esc(s[1]) + '</span>' + (s[3] ? '<span class="rozet' + (s[0] === 'harita' ? ' yesil' : '') + '">' + (s[3] > 99 ? '99+' : s[3]) + '</span>' : '') + '</button>';
+  }).join('') + '</div></nav>';
   if (Y.sekme === 'mesailer' || Y.sekme === 'kuryeler' || Y.sekme === 'odemeler') h += donemHtml();
   h += ({ harita: yHarita, paketler: yPaketler, mesailer: yMesailer, kuryeler: yKuryeler, odemeler: yOdemeler, ayarlar: yAyarlar }[Y.sekme] || yHarita)();
   h += '</div>';
@@ -277,8 +283,7 @@ function filtreliPaketler() {
 function yPaketler() {
   var h = '<div class="p-ust"><h1>Paketler</h1><div class="dugmeler">' +
     '<button class="btn kucuk" data-is="pOlustur">' + IK.arti + ' Paket oluştur</button>' +
-    '<button class="btn ikincil kucuk" data-is="pExcel">' + IK.dosya + ' Excel yükle</button>' +
-    '<button class="btn ikincil kucuk" data-is="pYenile">' + IK.yenile + '</button></div></div>';
+    '<button class="btn ikincil kucuk" data-is="pExcel">' + IK.dosya + ' Excel yükle</button></div></div>';
   if (Y.p.hata) return h + '<div class="hata-mesaj">' + esc(Y.p.hata) + '</div><button class="btn mt" data-is="pYenile" style="max-width:300px">Tekrar dene</button>';
   if (!Y.p.veri) {
     if (!Y.p.yukleniyor) setTimeout(paketlerYukle, 0);

@@ -3,7 +3,7 @@ body.yonetim{padding-bottom:40px}
 .y-ust{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .harita-duzen{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
 @media (max-width:900px){.harita-duzen{grid-template-columns:1fr}}
-.harita-kutu{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--cizgi);background:#E5E3DD;height:62vh;min-height:360px}
+.harita-kutu{position:relative;isolation:isolate;z-index:0;border-radius:16px;overflow:hidden;border:1px solid var(--cizgi);background:#E5E3DD;height:62vh;min-height:360px}
 @media (max-width:640px){.harita-kutu{height:56vh}}
 #yHarita{position:absolute;inset:0}
 .harita-katmanlar{position:absolute;top:10px;left:10px;z-index:500;display:flex;gap:6px;flex-wrap:wrap}
@@ -93,3 +93,22 @@ body.secim-var{padding-bottom:150px}
 .mg-ata .btn.kucuk{flex:0 0 auto}
 .mg-liste{border-top:1px solid var(--cizgi);background:#FAFAF8;padding:10px}
 .mg-liste .yp{margin-bottom:6px}
+/* Alt menü (telefon) */
+.y-ust .logo{font-size:28px}
+.y-ust .ust-sag{gap:8px}
+.y-alt{display:none;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--cizgi);padding-bottom:env(safe-area-inset-bottom,0px)}
+.y-alt .ic{display:grid;grid-template-columns:repeat(5,1fr);max-width:640px;margin:0 auto}
+.y-alt button{position:relative;height:64px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--gri2);cursor:pointer;padding:0}
+.y-alt button svg{width:23px;height:23px}
+.y-alt button.aktif{color:var(--ana)}
+.y-alt button.aktif::before{content:'';position:absolute;top:0;left:24%;right:24%;height:3px;border-radius:0 0 3px 3px;background:var(--ana)}
+.y-alt .rozet{position:absolute;top:7px;left:calc(50% + 5px);min-width:19px;height:19px;border-radius:10px;background:var(--hata);color:#fff;font-size:11px;font-weight:800;line-height:19px;padding:0 5px}
+.y-alt .rozet.yesil{background:var(--ana)}
+@media (max-width:760px){
+  .ust-sekme{display:none}
+  .y-alt{display:block}
+  body.yonetim{padding-bottom:calc(var(--alt) + 24px)}
+  body.yonetim .bildirim{bottom:calc(var(--alt) + 14px)}
+  .toplu-bar{bottom:calc(var(--alt) + 8px)!important}
+  body.secim-var{padding-bottom:calc(var(--alt) + 160px)}
+}
