@@ -123,3 +123,6 @@ body.secim-var{padding-bottom:150px}
 .b-ad span{font-size:12.5px;color:var(--gri)}
 .b-satir select{width:auto;max-width:52%;min-height:42px;font-size:14px;padding:6px 10px}
 .b-satir select.secili{border-color:var(--ana);background:#F0FDFA;font-weight:700}
+
+.liste-secenek label.pasif{opacity:.45;cursor:default}
+.btn:disabled{opacity:.5;cursor:default}

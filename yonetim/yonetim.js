@@ -286,7 +286,8 @@ function filtreliPaketler() {
 function yPaketler() {
   var h = '<div class="p-ust"><h1>Paketler</h1><div class="dugmeler">' +
     '<button class="btn kucuk" data-is="pOlustur">' + IK.arti + ' Paket oluştur</button>' +
-    '<button class="btn ikincil kucuk" data-is="pExcel">' + IK.dosya + ' Excel yükle</button></div></div>';
+    '<button class="btn ikincil kucuk" data-is="pExcel">' + IK.dosya + ' Excel yükle</button>' +
+    (Y.veri && Y.veri.surum >= 6 ? '<button class="btn kirmizi-cizgi kucuk" data-is="pTopluSil">' + IK.cop + ' Toplu sil</button>' : '') + '</div></div>';
   if (Y.p.hata) return h + '<div class="hata-mesaj">' + esc(Y.p.hata) + '</div><button class="btn mt" data-is="pYenile" style="max-width:300px">Tekrar dene</button>';
   if (!Y.p.veri) {
     if (!Y.p.yukleniyor) setTimeout(paketlerYukle, 0);
@@ -623,6 +624,8 @@ function detayAc(id) {
   } else if (p.durum === 'İptal') {
     h += '<div class="filtre mt"><button class="btn ikincil kucuk" data-is="dDepo" data-id="' + esc(p.id) + '">İptali geri al (depoya)</button>' +
       '<button class="btn kirmizi-cizgi kucuk" data-is="dSil" data-id="' + esc(p.id) + '">' + IK.cop + ' Sil</button></div>';
+  } else if (p.durum === 'Teslim edildi' && Y.veri && Y.veri.surum >= 6) {
+    h += '<div class="filtre mt"><button class="btn kirmizi-cizgi kucuk" data-is="dSil" data-id="' + esc(p.id) + '" data-teslim="1">' + IK.cop + ' Sil</button></div>';
   }
   h += '<details class="kart mt" style="padding:14px 16px"' + (p.durum === 'Depoda' && !p.adres ? ' open' : '') + '><summary style="font-weight:700;cursor:pointer">' + IK.kalem.replace('<svg', '<svg style="width:16px;height:16px;vertical-align:-2px"') + ' Bilgileri düzenle</summary>' +
     '<form id="fDuzenle">' + paketFormHtml(p) + '<button class="btn mt" type="submit">Kaydet</button><div id="dHata"></div></form></details>';
@@ -645,6 +648,50 @@ function paketDegisti(p) {
   Y.p.veri.paketler = Y.p.veri.paketler.map(function (x) { return x.id === p.id ? p : x; });
   if (Y.sekme === 'paketler') listeYenile();
 }
+/* ---------- Silme ---------- */
+function silNotu() {
+  return Y.veri && Y.veri.surum >= 6 ? '<br><span class="soluk" style="font-size:14px;font-weight:400">Mesaisi hâlâ açık kuryelerin bugünkü teslimleri silinmez (ücretleri onlardan hesaplanıyor). Kapanmış mesailerin kazancı değişmez.</span>' : '';
+}
+function silSonuc(r) {
+  if (!r.adet && r.atlanan) return 'Silinmedi: kuryenin mesaisi hâlâ açık. Mesai bitince silebilirsin.';
+  return r.adet + ' paket silindi' + (r.atlanan ? ' · ' + r.atlanan + ' teslim, mesai açık olduğu için atlandı' : '');
+}
+var TS = { secim: '', sayilar: null };
+function topluSilModal() {
+  TS = { secim: '', sayilar: null };
+  modalAc('<h2 style="padding-right:44px">Toplu sil</h2><div id="tsIc"><p class="soluk">Paketler sayılıyor…</p></div>', {});
+  api('paketTopluSil', token(), '', true).then(function (r) { TS.sayilar = r.sayilar; topluSilCiz(); })
+    .catch(function (e) { var el = document.getElementById('tsIc'); if (el) hataIsle(e, el); });
+}
+function topluSilCiz() {
+  var el = document.getElementById('tsIc'); if (!el || !TS.sayilar) return;
+  var n = TS.sayilar, sec = [['teslim', 'Teslim edilenler'], ['iptal', 'İptal edilenler'], ['depo', 'Depodakiler'], ['hepsi', 'Tüm paketler']];
+  var h = '<p class="soluk" style="margin-top:0">Hangi paketler silinsin? Bu işlem geri alınamaz.</p><div class="liste-secenek">' + sec.map(function (x) {
+    return '<label' + (n[x[0]] ? '' : ' class="pasif"') + '><input type="radio" name="tsTur" value="' + x[0] + '"' + (TS.secim === x[0] ? ' checked' : '') + (n[x[0]] ? '' : ' disabled') + '>' +
+      '<span style="flex:1">' + x[1] + '</span><b>' + n[x[0]] + '</b></label>';
+  }).join('') + '</div>';
+  if (n.korunan) h += '<p class="not-kucuk">Mesaisi hâlâ açık kuryelerin bugünkü <b>' + n.korunan + '</b> teslimi korunuyor (ücretleri onlardan hesaplanıyor). Mesai bitince silinebilir.</p>';
+  h += '<p class="not-kucuk">Kapanmış mesailerin kazanç ve ödeme kayıtları değişmez. Mahalle bölgeleri silinmez.</p>';
+  if (TS.secim === 'hepsi') h += '<label for="tsOnay">Onaylamak için <b>SİL</b> yaz</label><input id="tsOnay" autocomplete="off" autocapitalize="characters" placeholder="SİL">';
+  var adet = TS.secim ? n[TS.secim] : 0;
+  h += '<button class="btn kirmizi mt" data-is="tsSil"' + (adet ? '' : ' disabled') + '>' + IK.cop + ' ' + (adet ? adet + ' paketi sil' : 'Sil') + '</button>' +
+    '<button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="tsHata"></div>';
+  el.innerHTML = h;
+}
+function topluSilGonder(btn) {
+  var tur = TS.secim; if (!tur) return;
+  if (tur === 'hepsi') {
+    var v = (document.getElementById('tsOnay') || {}).value || '';
+    if (!/^s[iıİI]l$/i.test(v.trim())) { var e = document.getElementById('tsHata'); e.innerHTML = '<div class="hata-mesaj">Onaylamak için kutuya SİL yaz.</div>'; return; }
+  }
+  var bitti = mesgul(btn, 'Siliniyor…');
+  api('paketTopluSil', token(), tur).then(function (r) {
+    modalKapat(); Y.p.secili = {};
+    bildir(r.adet + ' paket silindi' + (r.korunan ? ' · ' + r.korunan + ' teslim, mesai açık olduğu için kaldı' : ''));
+    paketlerYukle(); yukle(true);
+  }).catch(function (e) { bitti(); hataIsle(e, document.getElementById('tsHata')); });
+}
+
 function paketIslem(onayMetni, dugme, fn, mesaj) {
   modalAc('<p style="font-size:16px;font-weight:600;padding-right:44px">' + onayMetni + '</p><button class="btn mt" id="mEvet">' + esc(dugme) + '</button>' +
     '<button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mHata"></div>', { alt: false });
@@ -1141,15 +1188,16 @@ document.addEventListener('click', function (e) {
     }
     case 'tSil': {
       var s2 = secilenler();
-      paketIslem(s2.length + ' paket silinsin mi? Teslim edilmiş paketler silinmez. Bu işlem geri alınamaz.', 'Sil', function () { return api('paketSil', token(), s2); },
-        function (r) { return r.adet + ' paket silindi' + (r.atlanan ? ' (' + r.atlanan + ' teslim edilmiş paket atlandı)' : ''); });
+      paketIslem(s2.length + ' paket silinsin mi? Bu işlem geri alınamaz.' + silNotu(), 'Sil', function () { return api('paketSil', token(), s2); }, silSonuc);
       break;
     }
     case 'tTemizle': Y.p.secili = {}; listeYenile(); break;
     case 'dAta': ataModal([id]); break;
     case 'dDepo': paketIslem('Paket depoya alınsın mı?', 'Depoya al', function () { return api('paketGuncelle', token(), id, { durum: 'Depoda' }); }, 'Paket depoya alındı'); break;
     case 'dIptal': paketIslem('Paket iptal edilsin mi? Kuryenin listesinden kalkar.', 'İptal et', function () { return api('paketGuncelle', token(), id, { durum: 'İptal' }); }, 'Paket iptal edildi'); break;
-    case 'dSil': paketIslem('Paket silinsin mi? Bu işlem geri alınamaz.', 'Sil', function () { return api('paketSil', token(), [id]); }, 'Paket silindi'); break;
+    case 'dSil': paketIslem('Paket silinsin mi? Bu işlem geri alınamaz.' + (b.getAttribute('data-teslim') ? '<br><span class="soluk" style="font-size:14px;font-weight:400">Kapanmış mesailerin kazancı değişmez.</span>' : ''), 'Sil', function () { return api('paketSil', token(), [id]); }, silSonuc); break;
+    case 'pTopluSil': topluSilModal(); break;
+    case 'tsSil': topluSilGonder(b); break;
     case 'kPaketler': Y.sekme = 'paketler'; Y.p.kurye = id; Y.p.durum = 'aktif'; if (!Y.p.veri) paketlerYukle(); ciz(); window.scrollTo(0, 0); break;
     /* mesai, kurye, ödeme */
     case 'fotoGoster': fotoGoster(b.getAttribute('data-u'), b.getAttribute('data-ad')); break;
@@ -1213,6 +1261,7 @@ document.addEventListener('change', function (e) {
     listeYenile();
   }
   if (t.getAttribute && t.getAttribute('data-plan') !== null && t.getAttribute('data-plan') !== undefined && t.tagName === 'SELECT') { planKaydet(t.getAttribute('data-plan'), t.value); listeYenile(); }
+  if (t.name === 'tsTur') { TS.secim = t.value; topluSilCiz(); return; }
   if (t.id === 'pTumu') { filtreliPaketler().forEach(function (p) { if (t.checked) Y.p.secili[p.id] = true; else delete Y.p.secili[p.id]; }); listeYenile(); }
   if (t.getAttribute && t.getAttribute('data-sec')) {
     var id = t.getAttribute('data-sec');
