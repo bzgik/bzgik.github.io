@@ -131,6 +131,8 @@ body.yonetim .bildirim{bottom:24px}
 /* Harita (Leaflet) */
 .kurye-pin{width:36px;height:36px;border-radius:50%;color:#fff;font:800 13px/32px 'Sora',sans-serif;text-align:center;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .paket-pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.paket-pin.yaklasik{border-style:dashed;opacity:.82}
+.yaklasik-not{background:var(--uyari-acik);color:var(--uyari);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;margin:-2px 0 12px}
 .paket-pin i{display:block;transform:rotate(45deg);color:#fff;font:800 11px/22px 'Sora',sans-serif;text-align:center;font-style:normal}
 .teslim-pin{width:14px;height:14px;border-radius:50%;background:var(--ana);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .ben-pin{width:20px;height:20px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.22),0 1px 4px rgba(0,0,0,.35)}

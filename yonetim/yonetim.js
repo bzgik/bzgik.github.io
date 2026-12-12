@@ -188,13 +188,14 @@ function konumRengi(k) {
 function haritaCiz() {
   var r = Y.h.veri; if (!r || !HM.harita) return;
   HM.kurye.clearLayers(); HM.teslim.clearLayers(); HM.paket.clearLayers(); HM.isaret = {};
-  var sinir = [];
+  var sinir = [], yer = pinYay(r.paketler);
   r.paketler.forEach(function (p) {
-    var renk = p.kid ? kuryeRengi(p.kid) : '#57534E';
-    var ik = L.divIcon({ className: '', html: '<div class="paket-pin" style="background:' + renk + ';width:20px;height:20px"><i style="line-height:16px;font-size:9px">' + (p.durum === 'Depoda' ? 'D' : '') + '</i></div>', iconSize: [20, 20], iconAnchor: [3, 20], popupAnchor: [7, -18] });
-    L.marker([p.lat, p.lng], { icon: ik }).addTo(HM.paket).bindPopup('<b>' + esc(p.ad || 'İsimsiz') + '</b><br>' + esc(semt(p)) + '<br>' + paketChip(p.durum) + (p.kurye ? ' ' + esc(p.kurye) : '') +
+    var renk = p.kid ? kuryeRengi(p.kid) : '#57534E', ll = yer[p.id] || [p.lat, p.lng];
+    var ik = L.divIcon({ className: '', html: '<div class="paket-pin' + (yaklasikMi(p) ? ' yaklasik' : '') + '" style="background:' + renk + ';width:20px;height:20px"><i style="line-height:16px;font-size:9px">' + (p.durum === 'Depoda' ? 'D' : '') + '</i></div>', iconSize: [20, 20], iconAnchor: [3, 20], popupAnchor: [7, -18] });
+    L.marker(ll, { icon: ik }).addTo(HM.paket).bindPopup('<b>' + esc(p.ad || 'İsimsiz') + '</b><br>' + esc(semt(p)) + '<br>' +
+      (yaklasikMi(p) ? '<span style="color:#B45309;font-size:12px">Konum yaklaşık (' + yaklasikMetin(p) + ')</span><br>' : '') + paketChip(p.durum) + (p.kurye ? ' ' + esc(p.kurye) : '') +
       '<br><button class="btn kucuk mt8" data-is="pDetay" data-id="' + esc(p.id) + '">Paketi aç</button>');
-    if (Y.h.katman.paket) sinir.push([p.lat, p.lng]);
+    if (Y.h.katman.paket) sinir.push(ll);
   });
   r.teslimler.forEach(function (t) {
     L.marker([t.lat, t.lng], { icon: L.divIcon({ className: '', html: '<div class="teslim-pin" style="background:' + kuryeRengi(t.kid) + '"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) })

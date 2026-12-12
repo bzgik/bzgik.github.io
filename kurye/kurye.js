@@ -257,7 +257,9 @@ function paketListeHtml() {
 var ROTA = { sira: {}, mesafe: {}, toplam: 0, basladi: null }, rotaKonumIstendi = false;
 function rotaHesapla() {
   var aktif = S.veri.paketler.filter(function (p) { return p.durum === 'Kuryede' || p.durum === 'Dağıtımda'; });
-  var konumlu = aktif.filter(function (p) { return p.lat != null && p.lng != null; });
+  // aynı noktadaki paketler (aynı sokak / mahalle merkezi) adres sırasıyla gelsin: sokak sokak, kapı no sırasıyla
+  var konumlu = aktif.filter(function (p) { return p.lat != null && p.lng != null; })
+    .sort(function (a, b) { return String(a.adres || '').localeCompare(String(b.adres || ''), 'tr', { numeric: true, sensitivity: 'base' }); });
   var bas = KON.son && Date.now() - KON.son.t < 10 * 60000 ? { lat: KON.son.lat, lng: KON.son.lng } : null;
   var sira = [], kalan = konumlu.slice(), cur = bas;
   while (kalan.length) {
@@ -329,7 +331,7 @@ function konumlariTamamla() {
     return api('kuryeHarita', token()).then(function (r) {
       var m = {};
       r.paketler.forEach(function (x) { m[x.id] = x; });
-      if (S.veri) S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; } });
+      if (S.veri) S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; p.hassas = m[p.id].hassas || p.hassas; } });
       tur++;
       if (r.kalan > 0 && !r.dolu && tur < 12) return adim();
       if (S.veri) S.veri.paketler.forEach(function (p) { if (p.lat == null) GEO.bitti[p.id] = true; });
@@ -345,13 +347,18 @@ function listeyiTazele() {
   if (l && S.sekme === 'paketler') l.innerHTML = paketListeHtml();
 }
 
+function mesafeChip(p, no) {
+  var d = ROTA.mesafe[p.id], ek = no === 1 ? ' uzakta' : ' sonra';
+  if (yaklasikMi(p)) return '<span class="chip c-bekliyor" title="Adres haritada tam bulunamadı, ' + yaklasikMetin(p) + ' kullanılıyor">' + (d < 50 ? '≈ aynı mahallede' : '≈ ' + esc(mesafeF(d)) + ek) + '</span>';
+  return '<span class="chip c-pasif">' + (d < 30 ? (no === 1 ? 'Çok yakında' : 'Hemen yakında') : esc(mesafeF(d)) + ek) + '</span>';
+}
 function pkartHtml(p) {
   var cls = { 'Dağıtımda': 'yolda', 'Teslim edilemedi': 'olmadi' }[p.durum] || '';
   var alt = '';
   if (p.durum === 'Dağıtımda') alt = paketChip(p.durum);
   if (p.durum === 'Teslim edilemedi') alt = paketChip(p.durum) + (p.sebep ? ' <span>' + esc(p.sebep) + '</span>' : '');
   var no = S.siralama === 'rota' && ROTA.sira[p.id];
-  if (no && ROTA.mesafe[p.id] != null) alt = '<span class="chip c-pasif">' + esc(mesafeF(ROTA.mesafe[p.id])) + (no === 1 ? ' uzakta' : ' sonra') + '</span>' + (alt ? ' ' + alt : '');
+  if (no && ROTA.mesafe[p.id] != null) alt = mesafeChip(p, no) + (alt ? ' ' + alt : '');
   return '<div class="pkart ' + cls + '" data-is="pDetay" data-id="' + esc(p.id) + '" role="button" tabindex="0">' +
     (no ? '<div class="sira-no">' + no + '</div>' : '') +
     '<div class="govde"><div class="ad' + (p.ad ? '' : ' bos') + '">' + esc(p.ad || 'İsimsiz paket · ' + p.takip) + '</div>' +
@@ -381,6 +388,7 @@ function detayAc(id) {
   h += '<div class="adres-kart"><div class="metin">' + (p.adres ? esc(p.adres) : '<i class="soluk">Adres girilmemiş</i>') +
     (adresAlt ? '<small>' + esc(adresAlt) + '</small>' : '') + '</div>' +
     '<div class="dugmeler"><a class="ikon-btn ana" href="' + esc(haritaLink(p)) + '" target="_blank" rel="noopener" aria-label="Konumu haritada aç">' + IK.konum + '</a></div></div>';
+  if (yaklasikMi(p)) h += '<div class="yaklasik-not">Bu adres uygulamanın haritasında tam bulunamadı; sıralamada <b>' + yaklasikMetin(p) + '</b> kullanılıyor. Yol tarifi için konum düğmesine bas.</div>';
   if (telDuz(p.tel)) {
     h += '<div class="tel-satir"><div><span class="soluk">Telefon</span><br><b>' + esc(telGoster(p.tel)) + '</b></div>' +
       '<button class="ikon-btn ana yuvarlak" data-is="ara" data-id="' + esc(p.id) + '" aria-label="Müşteriyi ara">' + IK.tel + '</button></div>';
@@ -645,18 +653,21 @@ function haritaVeri(tekrar) {
     if (S.veri) {
       var m = {};
       r.paketler.forEach(function (x) { m[x.id] = x; });
-      S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; } });
+      S.veri.paketler.forEach(function (p) { if (m[p.id]) { p.lat = m[p.id].lat; p.lng = m[p.id].lng; p.hassas = m[p.id].hassas || p.hassas; } });
       var R = rotaHesapla();
       var cizgi = (R.basladi && KON.son ? [[KON.son.lat, KON.son.lng]] : []).concat((R.liste || []).map(function (p) { return [p.lat, p.lng]; }));
       if (cizgi.length > 1) L.polyline(cizgi, { color: '#0F766E', weight: 3, opacity: 0.7, dashArray: '6 8' }).addTo(H.katman);
     }
+    var yerler = pinYay(r.paketler.slice().sort(function (a, b) { return (ROTA.sira[a.id] || 9999) - (ROTA.sira[b.id] || 9999); }));
     r.paketler.forEach(function (p, i) {
+      var yak = yaklasikMi(p), ll = yerler[p.id] || [p.lat, p.lng];
       var renk = p.durum === 'Dağıtımda' ? '#D97706' : (p.durum === 'Teslim edilemedi' ? '#B91C1C' : '#3730A3');
       var no = ROTA.sira[p.id] || (p.durum === 'Teslim edilemedi' ? '!' : '•');
-      var ikon = L.divIcon({ className: '', html: '<div class="paket-pin" style="background:' + renk + '"><i>' + no + '</i></div>', iconSize: [26, 26], iconAnchor: [4, 26], popupAnchor: [9, -24] });
-      L.marker([p.lat, p.lng], { icon: ikon }).addTo(H.katman).bindPopup('<b>' + esc(p.ad || 'İsimsiz paket') + '</b><br><span style="color:#5B5B57">' + esc(semt(p)) + '</span><br>' +
+      var ikon = L.divIcon({ className: '', html: '<div class="paket-pin' + (yak ? ' yaklasik' : '') + '" style="background:' + renk + '"><i>' + no + '</i></div>', iconSize: [26, 26], iconAnchor: [4, 26], popupAnchor: [9, -24] });
+      L.marker(ll, { icon: ikon }).addTo(H.katman).bindPopup('<b>' + esc(p.ad || 'İsimsiz paket') + '</b><br><span style="color:#5B5B57">' + esc(semt(p)) + '</span><br>' +
+        (yak ? '<span style="color:#B45309;font-size:12px">Konum yaklaşık (' + yaklasikMetin(p) + ')</span><br>' : '') +
         '<button class="btn kucuk mt8" data-is="pDetay" data-id="' + esc(p.id) + '">Paketi aç</button>');
-      sinir.push([p.lat, p.lng]);
+      sinir.push(ll);
     });
     var toplam = S.veri ? S.veri.paketler.length : r.paketler.length;
     var eksik = Math.max(0, toplam - r.paketler.length);

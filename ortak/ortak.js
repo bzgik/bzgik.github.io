@@ -205,6 +205,22 @@ function leafletYukle() {
   stilYukle('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css');
   return betikYukle('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
 }
+/** Aynı noktaya düşen paketleri (ör. mahalle merkezi) haritada üst üste binmesin diye etrafa dağıtır. Gerçek konumu değiştirmez. */
+function pinYay(list) {
+  var grup = {}, sonuc = {};
+  list.forEach(function (p) { var k = p.lat.toFixed(5) + ',' + p.lng.toFixed(5); (grup[k] = grup[k] || []).push(p); });
+  Object.keys(grup).forEach(function (k) {
+    var g = grup[k];
+    g.forEach(function (p, i) {
+      if (g.length === 1) { sonuc[p.id] = [p.lat, p.lng]; return; }
+      var r = 22 * Math.sqrt(i + 0.6), a = i * 2.39996; // ayçiçeği dizilimi, metre
+      sonuc[p.id] = [p.lat + (r * Math.cos(a)) / 111320, p.lng + (r * Math.sin(a)) / (111320 * Math.cos(p.lat * Math.PI / 180))];
+    });
+  });
+  return sonuc;
+}
+function yaklasikMi(p) { return p && (p.hassas === 'mahalle' || p.hassas === 'ilce'); }
+function yaklasikMetin(p) { return p.hassas === 'ilce' ? 'ilçe merkezi' : 'mahalle merkezi'; }
 function haritaHazirla(m) { try { m.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'); } catch (e) { /* yoksay */ } return m; }
 function haritaKatman(L) {
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
