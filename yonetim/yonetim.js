@@ -3,7 +3,8 @@ var $app = document.getElementById('app');
 var YT = 'bzg_yonetici_token';
 var Y = {
   veri: null, sekme: 'harita', aralik: 'bugun', bas: '', bit: '', fKurye: '', fDurum: '', ara: '',
-  p: { veri: null, aralik: 'bugun', bas: '', bit: '', durum: 'aktif', kurye: '', ilce: '', ara: '', secili: {}, goster: 200, yukleniyor: false, hata: '' },
+  p: { veri: null, aralik: 'bugun', bas: '', bit: '', durum: 'aktif', kurye: '', ilce: '', ara: '', secili: {}, goster: 200, yukleniyor: false, hata: '',
+    gorunum: depo.al('bzg_p_gorunum') || 'liste', acik: {}, plan: {} },
   h: { veri: null, katman: { kurye: true, teslim: true, paket: false }, odak: null, zaman: null, konumlaniyor: false }
 };
 function token() { return depo.al(YT); }
@@ -80,6 +81,7 @@ function ciz() {
   $app.innerHTML = h;
   window.scrollTo(0, y);
   if (Y.sekme === 'harita') haritaYerlestir(); else durdurHarita();
+  yariSecimler();
   topluBarGuncelle();
 }
 
@@ -301,10 +303,13 @@ function yPaketler() {
       return '<option' + (Y.p.ilce === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
     '<select id="pDonem" aria-label="Teslim edilen ve iptaller için dönem">' + donem.map(function (x) {
       return '<option value="' + x[0] + '"' + (Y.p.aralik === x[0] ? ' selected' : '') + '>Teslim / iptal: ' + x[1] + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="gorunum-sec"><button class="' + (Y.p.gorunum === 'liste' ? 'aktif' : '') + '" data-is="pGorunum" data-g="liste">' + IK.liste + ' Liste</button>' +
+    '<button class="' + (Y.p.gorunum === 'mahalle' ? 'aktif' : '') + '" data-is="pGorunum" data-g="mahalle">' + IK.konum + ' Mahalle mahalle ata</button></div>';
   h += '<div id="pListe">' + paketListeHtml() + '</div>';
   return h;
 }
 function paketListeHtml() {
+  if (Y.p.gorunum === 'mahalle') return mahalleHtml();
   var list = filtreliPaketler();
   if (!list.length) {
     var bos = !Y.p.veri.paketler.length;
@@ -325,7 +330,136 @@ function paketListeHtml() {
   if (list.length > Y.p.goster) h += '<button class="btn ikincil mt" data-is="pDahaFazla" style="max-width:320px">Daha fazla göster (' + (list.length - Y.p.goster) + ')</button>';
   return h;
 }
-function listeYenile() { var l = document.getElementById('pListe'); if (l) l.innerHTML = paketListeHtml(); topluBarGuncelle(); }
+function listeYenile() {
+  var l = document.getElementById('pListe');
+  if (l) { l.innerHTML = paketListeHtml(); yariSecimler(); }
+  topluBarGuncelle();
+}
+
+/* ---------- Mahalle mahalle toplu atama ---------- */
+function mahalleAnahtar(p) {
+  var m = normal(p.mah).replace(/\s*(mahallesi|mah)$/, '').trim();
+  return (m || '-') + '|' + normal(p.ilce);
+}
+function mahalleGruplari() {
+  var g = {}, sira = [];
+  filtreliPaketler().forEach(function (p) {
+    var k = mahalleAnahtar(p);
+    if (!g[k]) {
+      var ad = String(p.mah || '').trim().replace(/\s*(mahallesi|mah\.?)$/i, '');
+      g[k] = { anahtar: k, ad: ad ? ad + ' Mah.' : 'Mahalle bilgisi yok', ilce: p.ilce || '', paketler: [] };
+      sira.push(k);
+    }
+    g[k].paketler.push(p);
+  });
+  return sira.map(function (k) { return g[k]; }).sort(function (a, b) {
+    return (a.ilce + a.ad).localeCompare(b.ilce + b.ad, 'tr');
+  });
+}
+function planHafiza() { try { return JSON.parse(depo.al('bzg_mahalle_plan') || '{}'); } catch (e) { return {}; } }
+function grupPlani(k) {
+  if (Y.p.plan[k] !== undefined) return Y.p.plan[k];
+  var id = planHafiza()[k] || '';
+  var kur = Y.veri.kuryeler.filter(function (x) { return x.id === id && x.durum !== 'Pasif'; })[0];
+  return kur ? id : '';
+}
+function grupSecili(gr) { return gr.paketler.filter(function (p) { return Y.p.secili[p.id]; }); }
+function gonderilecek(gr) {
+  var sec = grupSecili(gr);
+  return (sec.length ? sec : gr.paketler).filter(function (p) { return P_AKTIF.indexOf(p.durum) >= 0; });
+}
+function mahalleHtml() {
+  var gruplar = mahalleGruplari();
+  if (!gruplar.length) return '<div class="kart bos-mesaj">' + IK.paket + 'Bu filtrelere uyan paket yok.</div>';
+  var toplam = 0, planli = 0, planliPaket = 0;
+  gruplar.forEach(function (g) { toplam += g.paketler.length; if (grupPlani(g.anahtar)) { planli++; planliPaket += gonderilecek(g).length; } });
+  var tumSecili = gruplar.every(function (g) { return grupSecili(g).length === g.paketler.length; });
+  var h = '<div class="mahalle-ust"><label><input type="checkbox" id="mTumu"' + (tumSecili ? ' checked' : '') + '> Tümünü seç (' + gruplar.length + ' mahalle, ' + toplam + ' paket)</label>' +
+    '<button class="btn kucuk" data-is="mTumunuGonder"' + (planli ? '' : ' disabled') + '>' + IK.kurye + ' Tümünü gönder' + (planli ? ' (' + planli + ' mahalle, ' + planliPaket + ' paket)' : '') + '</button></div>' +
+    '<p class="not-kucuk" style="margin:0 0 12px">Her mahalle için kuryeyi seç, tek tek <b>Gönder</b>\'e bas ya da en üstten <b>Tümünü gönder</b>. Mahallenin içinden sadece bazı paketleri seçersen sadece onlar gönderilir. Seçtiğin kuryeler bir sonraki sefer için hatırlanır.</p>';
+  var kurSec = Y.veri.kuryeler.filter(function (k) { return k.durum !== 'Pasif'; })
+    .sort(function (a, b) { return (b.sahada - a.sahada) || a.ad.localeCompare(b.ad, 'tr'); });
+  gruplar.forEach(function (g) {
+    var sec = grupSecili(g).length, n = g.paketler.length;
+    var depoda = g.paketler.filter(function (p) { return p.durum === 'Depoda'; }).length;
+    var kuryeler = {};
+    g.paketler.forEach(function (p) { if (p.kurye) kuryeler[p.kurye] = (kuryeler[p.kurye] || 0) + 1; });
+    var ozet = [depoda ? depoda + ' depoda' : ''].concat(Object.keys(kuryeler).map(function (a) { return a.split(' ')[0] + ': ' + kuryeler[a]; })).filter(function (x) { return x; }).join(' · ');
+    var plan = grupPlani(g.anahtar), acik = !!Y.p.acik[g.anahtar];
+    var gon = gonderilecek(g).length;
+    h += '<div class="mahalle-grup' + (sec ? ' secili' : '') + '">' +
+      '<div class="mg-bas"><label class="cb"><input type="checkbox" data-grup="' + esc(g.anahtar) + '"' + (sec && sec === n ? ' checked' : '') + (sec && sec < n ? ' data-yari="1"' : '') + ' aria-label="Mahalleyi seç"></label>' +
+      '<div class="mg-ad" data-is="mGrupAc" data-g="' + esc(g.anahtar) + '"><b>' + esc(g.ad) + '</b><span>' + esc(g.ilce || 'İlçe yok') + ' · ' + n + ' paket' + (sec ? ' · ' + sec + ' seçili' : '') + '</span>' +
+      (ozet ? '<small>' + esc(ozet) + '</small>' : '') + '</div>' +
+      '<button class="ikon-btn" data-is="mGrupAc" data-g="' + esc(g.anahtar) + '" aria-label="Paketleri göster" style="transform:rotate(' + (acik ? '-90' : '90') + 'deg)">' + IK.ok + '</button></div>' +
+      '<div class="mg-ata"><select data-plan="' + esc(g.anahtar) + '" aria-label="' + esc(g.ad) + ' için kurye"><option value="">Kurye seç…</option>' +
+      kurSec.map(function (k) { return '<option value="' + esc(k.id) + '"' + (plan === k.id ? ' selected' : '') + '>' + esc(k.ad) + (k.sahada ? ' · mesaide' : '') + ' · elinde ' + (k.elde || 0) + '</option>'; }).join('') +
+      '</select><button class="btn kucuk" data-is="mGonder" data-g="' + esc(g.anahtar) + '"' + (plan && gon ? '' : ' disabled') + '>' + gon + ' paketi gönder</button></div>';
+    if (acik) {
+      h += '<div class="mg-liste">' + g.paketler.map(function (p) {
+        var s2 = !!Y.p.secili[p.id];
+        return '<div class="yp' + (s2 ? ' secili' : '') + '" data-is="pDetay" data-id="' + esc(p.id) + '">' +
+          '<label class="cb" data-is="pSecKap"><input type="checkbox" data-sec="' + esc(p.id) + '"' + (s2 ? ' checked' : '') + ' aria-label="Seç"></label>' +
+          '<div style="min-width:0"><div class="ad' + (p.ad ? '' : ' bos') + '">' + esc(p.ad || 'İsimsiz paket') + '</div><div class="s">' + esc(p.adres) + '</div>' +
+          '<div class="m"><span>' + esc(p.takip) + '</span><span>' + (p.kurye ? '<b>' + esc(p.kurye) + '</b>' : 'Atanmadı') + '</span></div></div>' +
+          '<div class="sag">' + paketChip(p.durum) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    h += '</div>';
+  });
+  return h;
+}
+function yariSecimler() {
+  document.querySelectorAll('input[data-yari="1"]').forEach(function (c) { c.indeterminate = true; });
+}
+function grupBul(k) { return mahalleGruplari().filter(function (g) { return g.anahtar === k; })[0]; }
+function planKaydet(k, id) {
+  Y.p.plan[k] = id;
+  var h = planHafiza();
+  if (id) h[k] = id; else delete h[k];
+  depo.koy('bzg_mahalle_plan', JSON.stringify(h));
+}
+function grupGonder(k, btn) {
+  var g = grupBul(k), kid = grupPlani(k);
+  if (!g || !kid) return;
+  var idler = gonderilecek(g).map(function (p) { return p.id; });
+  if (!idler.length) { bildir('Gönderilecek paket yok.'); return; }
+  var bitti = mesgul(btn, 'Gönderiliyor…');
+  api('paketAta', token(), idler, kid).then(function (r) {
+    idler.forEach(function (id) { delete Y.p.secili[id]; });
+    bildir(g.ad + ': ' + r.adet + ' paket gönderildi → ' + kuryeAdi(kid) + (r.atlanan ? ' (' + r.atlanan + ' paket zaten bu kuryedeydi)' : ''));
+    paketlerYukle(); yukle(true);
+  }).catch(function (e) { bitti(); if (!hataIsle(e, false)) bildir(hataMetni(e)); });
+}
+function tumunuGonderModal() {
+  var plan = {}, satirlar = [];
+  mahalleGruplari().forEach(function (g) {
+    var kid = grupPlani(g.anahtar); if (!kid) return;
+    var ids = gonderilecek(g).map(function (p) { return p.id; }); if (!ids.length) return;
+    (plan[kid] = plan[kid] || []).push.apply(plan[kid], ids);
+    satirlar.push('<div class="satir"><div class="sol"><b>' + esc(g.ad) + '</b><span>' + esc(g.ilce) + '</span></div><div class="sag">' + ids.length + ' paket → ' + esc(kuryeAdi(kid)) + '</div></div>');
+  });
+  var kids = Object.keys(plan);
+  if (!kids.length) { bildir('Önce mahallelere kurye seç.'); return; }
+  var top = kids.reduce(function (t, k) { return t + plan[k].length; }, 0);
+  modalAc('<h2 style="padding-right:44px">Tümünü gönder</h2><p class="soluk">' + satirlar.length + ' mahalle, ' + top + ' paket, ' + kids.length + ' kurye</p>' +
+    '<div class="kart" style="padding:4px 14px;max-height:44vh;overflow:auto">' + satirlar.join('') + '</div>' +
+    '<button class="btn mt" id="mTumGonder">' + top + ' paketi gönder</button><button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mHata"></div>', { odak: false });
+  document.getElementById('mTumGonder').addEventListener('click', function () {
+    var b = this, bitti = mesgul(b, 'Gönderiliyor…'), i = 0, adet = 0, atlanan = 0;
+    function sonraki() {
+      if (i >= kids.length) return Promise.resolve();
+      var k = kids[i++];
+      b.innerHTML = '<span class="donuyor"></span> ' + esc(kuryeAdi(k)) + ' (' + i + '/' + kids.length + ')';
+      return api('paketAta', token(), plan[k], k).then(function (r) { adet += r.adet; atlanan += r.atlanan; return sonraki(); });
+    }
+    sonraki().then(function () {
+      modalKapat(); Y.p.secili = {};
+      bildir(adet + ' paket ' + kids.length + ' kuryeye gönderildi' + (atlanan ? ' (' + atlanan + ' paket zaten ilgili kuryedeydi)' : ''));
+      paketlerYukle(); yukle(true);
+    }).catch(function (e) { bitti(); hataIsle(e, document.getElementById('mHata')); paketlerYukle(); });
+  });
+}
 
 function secilenler() { return Object.keys(Y.p.secili).filter(function (id) { return Y.p.secili[id]; }); }
 function topluBarGuncelle() {
@@ -854,6 +988,13 @@ document.addEventListener('click', function (e) {
     /* paketler */
     case 'pYenile': paketlerYukle(); ciz(); break;
     case 'pDurum': Y.p.durum = b.getAttribute('data-d'); Y.p.goster = 200; ciz(); break;
+    case 'pGorunum':
+      Y.p.gorunum = b.getAttribute('data-g'); depo.koy('bzg_p_gorunum', Y.p.gorunum);
+      if (Y.p.gorunum === 'mahalle' && Y.p.durum === 'aktif' && Y.p.veri && Y.p.veri.paketler.some(function (p) { return p.durum === 'Depoda'; })) Y.p.durum = 'Depoda';
+      ciz(); break;
+    case 'mGrupAc': { var gk = b.getAttribute('data-g'); Y.p.acik[gk] = !Y.p.acik[gk]; listeYenile(); break; }
+    case 'mGonder': grupGonder(b.getAttribute('data-g'), b); break;
+    case 'mTumunuGonder': tumunuGonderModal(); break;
     case 'pDahaFazla': Y.p.goster += 300; listeYenile(); break;
     case 'pSecKap': e.stopPropagation(); break;
     case 'pDetay': {
@@ -935,11 +1076,19 @@ document.addEventListener('change', function (e) {
   if (t.id === 'pKurye') { Y.p.kurye = t.value; listeYenile(); }
   if (t.id === 'pIlce') { Y.p.ilce = t.value; listeYenile(); }
   if (t.id === 'pDonem') { Y.p.aralik = t.value; var a = hazirAralik(t.value); Y.p.bas = a.bas; Y.p.bit = a.bit; Y.p.veri = null; paketlerYukle(); ciz(); }
+  if (t.id === 'mTumu') { mahalleGruplari().forEach(function (g) { g.paketler.forEach(function (p) { if (t.checked) Y.p.secili[p.id] = true; else delete Y.p.secili[p.id]; }); }); listeYenile(); }
+  if (t.getAttribute && t.getAttribute('data-grup')) {
+    var gr = grupBul(t.getAttribute('data-grup'));
+    if (gr) gr.paketler.forEach(function (p) { if (t.checked) Y.p.secili[p.id] = true; else delete Y.p.secili[p.id]; });
+    listeYenile();
+  }
+  if (t.getAttribute && t.getAttribute('data-plan') !== null && t.getAttribute('data-plan') !== undefined && t.tagName === 'SELECT') { planKaydet(t.getAttribute('data-plan'), t.value); listeYenile(); }
   if (t.id === 'pTumu') { filtreliPaketler().forEach(function (p) { if (t.checked) Y.p.secili[p.id] = true; else delete Y.p.secili[p.id]; }); listeYenile(); }
   if (t.getAttribute && t.getAttribute('data-sec')) {
     var id = t.getAttribute('data-sec');
     if (t.checked) Y.p.secili[id] = true; else delete Y.p.secili[id];
     var kart = t.closest('.yp'); if (kart) kart.classList.toggle('secili', t.checked);
+    if (Y.p.gorunum === 'mahalle') { listeYenile(); return; }
     topluBarGuncelle();
     var tumu = document.getElementById('pTumu');
     if (tumu) { var l = filtreliPaketler(); tumu.checked = l.length > 0 && l.every(function (p) { return Y.p.secili[p.id]; }); }

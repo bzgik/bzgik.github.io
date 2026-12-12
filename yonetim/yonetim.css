@@ -72,3 +72,24 @@ body.secim-var{padding-bottom:150px}
 .dosya-sec{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--cizgi);border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;background:#FAFAF8}
 .dosya-sec svg{width:36px;height:36px;color:var(--ana)}
 .dosya-sec b{font-size:16px}
+/* Mahalle mahalle atama */
+.gorunum-sec{display:inline-flex;background:#ECEAE4;border-radius:12px;padding:4px;gap:4px;margin:0 0 12px}
+.gorunum-sec button{display:inline-flex;align-items:center;gap:6px;min-height:40px;border:0;border-radius:9px;background:transparent;font-weight:700;font-size:14px;color:var(--gri);padding:0 14px;cursor:pointer}
+.gorunum-sec button svg{width:16px;height:16px}
+.gorunum-sec button.aktif{background:#fff;color:var(--yazi);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.mahalle-ust{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.mahalle-ust label{display:flex;align-items:center;gap:10px;margin:0;font-size:14px;font-weight:700;cursor:pointer}
+.mahalle-grup{background:#fff;border:1px solid var(--cizgi);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.mahalle-grup.secili{border-color:var(--ana)}
+.mg-bas{display:flex;align-items:center;gap:12px;padding:12px 12px 6px 14px}
+.mg-bas .cb{display:flex;padding:6px;margin:-6px}
+.mg-ad{flex:1;min-width:0;cursor:pointer}
+.mg-ad b{display:block;font-size:16px}
+.mg-ad span{display:block;font-size:13px;color:var(--gri)}
+.mg-ad small{display:block;font-size:12px;color:var(--gri2);margin-top:2px}
+.mg-bas .ikon-btn{width:38px;height:38px;border:0;background:#F1F0EC;transition:transform .15s}
+.mg-ata{display:flex;gap:8px;padding:6px 12px 12px 14px}
+.mg-ata select{flex:1;min-width:0;min-height:42px;font-size:14px;padding:6px 10px}
+.mg-ata .btn.kucuk{flex:0 0 auto}
+.mg-liste{border-top:1px solid var(--cizgi);background:#FAFAF8;padding:10px}
+.mg-liste .yp{margin-bottom:6px}
