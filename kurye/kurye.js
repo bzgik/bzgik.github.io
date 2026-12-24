@@ -553,12 +553,12 @@ function mesaiBitirModal() {
   if (yeni) {
     h += '<form id="fBitir" novalidate>' +
       '<label for="mbDepo">Çalıştığın depo</label><input id="mbDepo" list="depoListe" maxlength="60" autocomplete="off" value="' + esc(S.veri.depo || S.veri.kurye.depo || '') + '" placeholder="Örn. Birgünde Kargo Bahçelievler"><datalist id="depoListe"></datalist>' +
-      '<div class="iki"><div><label for="mbTeslim">Teslim ettiğin paket</label><input id="mbTeslim" type="number" inputmode="numeric" min="0" max="2000" value="' + (a.paket > 0 ? a.paket : '') + '" placeholder="0"></div>' +
+      '<div class="iki"><div><label for="mbTeslim">Teslim ettiğin paket</label><input id="mbTeslim" type="number" inputmode="numeric" min="0" max="2000" placeholder="0"></div>' +
       '<div><label for="mbIade">İade paket</label><input id="mbIade" type="number" inputmode="numeric" min="0" max="2000" placeholder="0"></div></div>' +
-      (a.paket > 0 ? '<p class="not-kucuk">Uygulamada okutarak teslim ettiğin: ' + sayiF(a.paket) + ' paket.</p>' : '') +
-      '<div class="istat mt"><div class="kutu ana tam"><div class="e">BUGÜNKÜ HAKEDİŞİN</div><div class="d" id="mbKazanc">' + esc(tl(a.paket > 0 ? a.paket * S.veri.ucret : 0)) + '</div>' +
-      '<div class="a" id="mbHesap">' + sayiF(a.paket > 0 ? a.paket : 0) + ' paket × ' + esc(tl(S.veri.ucret)) + '</div></div></div>' +
-      '<p class="not-kucuk">Hakediş teslim ettiğin paketten hesaplanır; iade paketler ayrıca kaydedilir.</p>' +
+      (a.paket > 0 ? '<p class="not-kucuk">Hatırlatma: bu mesaide uygulamada okutarak teslim ettiğin ' + sayiF(a.paket) + ' paket var.</p>' : '') +
+      '<div class="istat mt"><div class="kutu ana tam"><div class="e">BUGÜNKÜ HAKEDİŞİN</div><div class="d" id="mbKazanc">' + esc(tl(0)) + '</div>' +
+      '<div class="a" id="mbHesap">' + '0 paket × ' + esc(tl(S.veri.ucret)) + '</div></div></div>' +
+      '<p class="not-kucuk">Hakediş teslim ettiğin paketten hesaplanır. İade paketler kaydedilir, ücret ödenmez.</p>' +
       (kalan ? '<div class="uyari-bant">Uygulamada üzerinde ' + kalan + ' paket görünüyor. Mesaiyi bitirsen de bu paketler sende kalır.</div>' : '') +
       (S.veri.onay ? '<p class="not-kucuk">Mesain yönetici onayından sonra ödemeye geçer.</p>' : '') +
       '<button class="btn mt" type="submit" id="mbGonder">Mesaiyi bitir</button><button class="btn ikincil mt8" type="button" data-is="kapat">Vazgeç</button><div id="mbHata"></div></form>';
@@ -579,7 +579,7 @@ function mesaiBitirModal() {
   };
   document.getElementById('mbTeslim').addEventListener('input', hesapla);
   document.getElementById('fBitir').addEventListener('submit', function (e) { e.preventDefault(); mesaiBitirGonder(document.getElementById('mbGonder')); });
-  if (!(a.paket > 0)) setTimeout(function () { var t = document.getElementById('mbTeslim'); if (t) t.focus(); }, 300);
+  setTimeout(function () { var t = document.getElementById('mbTeslim'); if (t) t.focus(); }, 300);
 }
 function mesaiBitirGonder(btn) {
   var hEl = document.getElementById('mbHata');
