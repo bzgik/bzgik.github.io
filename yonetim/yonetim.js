@@ -889,13 +889,15 @@ function yMesailer() {
     ['Mesaide', 'Onay bekliyor', 'Onaylandı', 'Reddedildi'].map(function (s) { return '<option' + (Y.fDurum === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
     (bekleyen.length ? '<button class="btn kucuk" data-is="yTopluOnay">Bekleyenlerin tümünü onayla (' + bekleyen.length + ')</button>' : '') + '</div>';
   if (!liste.length) return h + '<div class="kart bos-mesaj">Bu tarih aralığında kayıt yok.</div>';
-  h += '<div class="tablo-kap"><table><thead><tr><th>Tarih</th><th>Kurye</th><th>Giriş</th><th>Çıkış</th><th>Süre</th><th class="sayi">Paket</th><th class="sayi">Kurye kazancı</th><th class="sayi">Şirket kazancı</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>';
+  h += '<div class="tablo-kap"><table><thead><tr><th>Tarih</th><th>Kurye</th><th>Giriş</th><th>Çıkış</th><th>Süre</th><th class="sayi">Paket</th><th class="sayi">İade</th><th class="sayi">Kurye kazancı</th><th class="sayi">Şirket kazancı</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>';
   liste.forEach(function (m) {
     var acik = m.durum === 'Mesaide';
-    h += '<tr><td>' + esc(m.tarihGoster) + '</td><td><b>' + esc(m.kurye) + '</b>' + (m.not ? '<br><span class="soluk">' + esc(m.not) + '</span>' : '') + '</td>' +
+    h += '<tr><td>' + esc(m.tarihGoster) + '</td><td><b>' + esc(m.kurye) + '</b>' + (m.depo ? '<br><span class="soluk">Depo: ' + esc(m.depo) + '</span>' : '') + (m.not ? '<br><span class="soluk">' + esc(m.not) + '</span>' : '') + '</td>' +
       '<td>' + esc(m.giris) + '</td><td>' + esc(m.cikis || '–') + (m.cikisTarih && m.cikisTarih !== m.tarihGoster ? ' <span class="soluk">(' + esc(m.cikisTarih) + ')</span>' : '') + '</td>' +
       '<td>' + (acik ? gecen(m.girisMs) : sureF(m.sure)) + '</td>' +
-      '<td class="sayi">' + (acik ? sayiF(m.canliPaket || 0) + ' <span class="soluk">(sürüyor)</span>' : sayiF(m.paket)) + '</td>' +
+      '<td class="sayi">' + (acik ? sayiF(m.canliPaket || 0) + ' <span class="soluk">(sürüyor)</span>' : sayiF(m.paket) +
+        (m.uyg !== null && m.uyg !== undefined && m.uyg > 0 && m.uyg !== m.paket ? '<br><span class="soluk" title="Uygulamada okutularak teslim edilen">uygulamada ' + sayiF(m.uyg) + '</span>' : '')) + '</td>' +
+      '<td class="sayi">' + (acik ? '–' : sayiF(m.iade || 0)) + '</td>' +
       '<td class="sayi">' + esc(tl(acik ? (m.canliPaket || 0) * d.ayar.kuryeUcret : m.kazanc)) + '</td>' +
       '<td class="sayi">' + esc(tl(acik ? (m.canliPaket || 0) * d.ayar.sirketPay : m.sirket)) + '</td>' +
       '<td>' + mesaiChip(m.durum, m.odeme) + '</td><td><div class="islem">' +
@@ -976,7 +978,7 @@ function yKuryeListe() {
   liste.forEach(function (k) {
     var c = canliToplam(k.id);
     k = Object.assign({}, k, { paket: k.paket + c.paket, kazanc: k.kazanc + c.kurye, sirket: k.sirket + c.sirket });
-    h += '<tr><td><b>' + esc(k.ad) + '</b><br><span class="soluk">Kayıt: ' + esc(k.kayit) + '</span></td><td>' + (telLink(k.tel) ? '<a href="' + esc(telLink(k.tel)) + '" style="color:inherit">' + esc(telGoster(k.tel)) + '</a>' : '') + '</td><td>' + esc(k.arac) + '</td>' +
+    h += '<tr><td><b>' + esc(k.ad) + '</b><br><span class="soluk">' + (k.depo ? 'Depo: ' + esc(k.depo) + ' · ' : '') + 'Kayıt: ' + esc(k.kayit) + '</span></td><td>' + (telLink(k.tel) ? '<a href="' + esc(telLink(k.tel)) + '" style="color:inherit">' + esc(telGoster(k.tel)) + '</a>' : '') + '</td><td>' + esc(k.arac) + '</td>' +
       '<td>' + (k.durum === 'Pasif' ? '<span class="chip c-pasif">Pasif</span>' : '<span class="chip c-onay">Aktif</span>') + (k.sahada ? ' <span class="chip c-acik">Mesaide</span>' : '') + '</td>' +
       '<td class="sayi">' + sayiF(k.elde || 0) + '</td><td class="sayi">' + bolgeSayisi(k.id) + '</td><td class="sayi">' + k.mesai + '</td><td class="sayi">' + sureF(k.dk) + '</td><td class="sayi">' + sayiF(k.paket) + '</td><td class="sayi">' + esc(tl(k.kazanc)) + '</td><td class="sayi">' + esc(tl(k.sirket)) + '</td>' +
       '<td><div class="islem">' + (k.elde ? '<button class="btn ikincil kucuk" data-is="kPaketler" data-id="' + esc(k.id) + '">Paketleri</button>' : '') +
@@ -1077,7 +1079,10 @@ function kapatModal(id) {
 function duzenleModal(id) {
   var m = mesaiBul(id); if (!m) return;
   modalAc('<h2 style="padding-right:44px">Kaydı düzenle</h2><p class="soluk">' + esc(m.kurye) + ' · ' + esc(m.tarihGoster) + ' ' + esc(m.giris) + '–' + esc(m.cikis) + '</p>' +
-    '<label for="dPaket">Paket sayısı</label><input id="dPaket" type="number" inputmode="numeric" min="0" value="' + m.paket + '">' +
+    '<div class="iki"><div><label for="dPaket">Teslim paket</label><input id="dPaket" type="number" inputmode="numeric" min="0" value="' + m.paket + '"></div>' +
+    '<div><label for="dIade">İade paket</label><input id="dIade" type="number" inputmode="numeric" min="0" value="' + (m.iade || 0) + '"></div></div>' +
+    (m.uyg !== null && m.uyg !== undefined ? '<p class="not-kucuk">Uygulamada okutularak teslim edilen: ' + sayiF(m.uyg) + ' paket.</p>' : '') +
+    '<label for="dDepo">Depo</label><input id="dDepo" maxlength="60" value="' + esc(m.depo || '') + '">' +
     '<label for="dDurum">Durum</label><select id="dDurum">' + ['Onay bekliyor', 'Onaylandı', 'Reddedildi'].map(function (s) {
       return '<option' + (m.durum === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
     '<label for="dNot">Not</label><textarea id="dNot" placeholder="İsteğe bağlı">' + esc(m.not) + '</textarea>' +
@@ -1085,7 +1090,9 @@ function duzenleModal(id) {
     '<button class="btn mt" id="mKaydet">Kaydet</button><button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mHata"></div>', { alt: false });
   document.getElementById('mKaydet').addEventListener('click', function () {
     var bitti = mesgul(this, 'Kaydediliyor…');
-    yIslem(api('mesaiGuncelle', token(), id, { paket: document.getElementById('dPaket').value, durum: document.getElementById('dDurum').value, not: document.getElementById('dNot').value }), 'Kayıt güncellendi').catch(bitti);
+    var g = { paket: document.getElementById('dPaket').value, durum: document.getElementById('dDurum').value, not: document.getElementById('dNot').value };
+    if (Y.veri.surum >= 9) { g.iade = document.getElementById('dIade').value; g.depo = document.getElementById('dDepo').value; }
+    yIslem(api('mesaiGuncelle', token(), id, g), 'Kayıt güncellendi').catch(bitti);
   });
 }
 function sifreModal(id, ad) {

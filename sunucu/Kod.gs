@@ -1,5 +1,5 @@
 /**
- * BZG İnsan Kaynakları – Kurye Takip, Paket Dağıtım ve İş Başvuruları (sürüm 8)
+ * BZG İnsan Kaynakları – Kurye Takip, Paket Dağıtım ve İş Başvuruları (sürüm 9)
  * Google Apps Script sunucusu. Ekranlar https://bzgik.github.io adresindedir;
  * bu dosya onlara JSON API olarak hizmet verir (doPost).
  *
@@ -7,7 +7,7 @@
  * sonra Dağıt > Dağıtımları yönet > Düzenle > Yeni sürüm > Dağıt.
  */
 
-var SURUM = 8;
+var SURUM = 9;
 var GEO_SURUM = '3'; // konum bulma yöntemi değişince artar; eski (yanlış olabilecek) konumlar bir kez yeniden hesaplanır
 var TZ = 'Europe/Istanbul';
 var TABLO_ID = '1kQ-FaFz4OmxiRQXftgWlMnYgRvnUL-0fCPYcM8ULr4o'; // "BZG Kurye Takip" Google Tablosu
@@ -15,16 +15,17 @@ var SITE = 'https://bzgik.github.io';
 var SAYFA = { KURYE: 'Kuryeler', MESAI: 'Mesailer', AYAR: 'Ayarlar', PAKET: 'Paketler', BOLGE: 'Bölgeler' };
 
 // Kuryeler sayfası sütunları
-var K = { ID: 0, AD: 1, TEL: 2, ARAC: 3, DURUM: 4, KAYIT: 5, HASH: 6, TUZ: 7, TOKEN: 8, TOKEN_T: 9 };
+var K = { ID: 0, AD: 1, TEL: 2, ARAC: 3, DURUM: 4, KAYIT: 5, HASH: 6, TUZ: 7, TOKEN: 8, TOKEN_T: 9, DEPO: 10 };
 var KURYE_BASLIK = ['ID', 'Ad Soyad', 'Telefon', 'Araç Tipi', 'Durum', 'Kayıt Tarihi',
-  'Şifre Özeti', 'Tuz', 'Oturum Anahtarı', 'Oturum Tarihi'];
+  'Şifre Özeti', 'Tuz', 'Oturum Anahtarı', 'Oturum Tarihi', 'Depo'];
 
 // Mesailer sayfası sütunları
 var M = { ID: 0, KID: 1, KAD: 2, TARIH: 3, GIRIS: 4, FOTO: 5, CIKIS: 6, SURE: 7, PAKET: 8,
-  KUCRET: 9, SPAY: 10, KKAZANC: 11, SKAZANC: 12, DURUM: 13, ODEME: 14, ODEME_T: 15, NOT: 16 };
+  KUCRET: 9, SPAY: 10, KKAZANC: 11, SKAZANC: 12, DURUM: 13, ODEME: 14, ODEME_T: 15, NOT: 16,
+  IADE: 17, DEPO: 18, UYG: 19 };
 var MESAI_BASLIK = ['ID', 'Kurye ID', 'Kurye', 'Tarih', 'Giriş', 'Giriş Fotoğrafı', 'Çıkış',
   'Süre (dk)', 'Paket', 'Kurye Ücreti / Paket', 'Şirket Payı / Paket', 'Kurye Kazancı',
-  'Şirket Kazancı', 'Durum', 'Ödeme', 'Ödeme Tarihi', 'Not'];
+  'Şirket Kazancı', 'Durum', 'Ödeme', 'Ödeme Tarihi', 'Not', 'İade Paket', 'Depo', 'Uygulamada Teslim'];
 
 // Paketler sayfası sütunları
 var P = { ID: 0, TAKIP: 1, AD: 2, TEL: 3, ADRES: 4, MAH: 5, ILCE: 6, IL: 7, NOT: 8, KID: 9, KAD: 10,
@@ -86,7 +87,7 @@ var API = {
   ilanYonetim: ilanYonetim, ilanKaydet: ilanKaydet, ilanDurum: ilanDurum, ilanSil: ilanSil,
   basvurular: basvurular, basvuruGuncelle: basvuruGuncelle, basvuruSil: basvuruSil,
   // herkese açık: müşteri takibi, iş ilanları ve başvuru
-  takipBilgi: takipBilgi, ilanlar: ilanlar, basvur: basvur
+  takipBilgi: takipBilgi, ilanlar: ilanlar, basvur: basvur, depoListesi: depoListesi
 };
 
 function doPost(e) {
@@ -256,7 +257,9 @@ function kuryeKayit(f) {
   var tel = tel_(f.tel);
   var pin = String(f.pin || '').trim();
   var arac = f.arac === 'Araçlı' ? 'Araçlı' : 'Motorlu';
+  var depo = alan_(f.depo, 60);
   if (ad.length < 3) throw new Error('Adınızı ve soyadınızı girin.');
+  if (f.depo !== undefined && depo.length < 2) throw new Error('Çalışacağın depoyu yaz.');
   if (!/^0\d{10}$/.test(tel)) throw new Error('Telefon numarasını 05XX XXX XX XX şeklinde girin.');
   if (!/^\d{4,6}$/.test(pin)) throw new Error('Şifre 4-6 haneli rakamlardan oluşmalı.');
 
@@ -269,8 +272,8 @@ function kuryeKayit(f) {
     var token = Utilities.getUuid();
     var id = 'K' + kisaId_();
     var simdi = new Date();
-    d.sh.appendRow([id, txt_(ad), "'" + tel, arac, 'Aktif', simdi, ozet_(pin, tuz), tuz, token, simdi]);
-    return { token: token, kurye: { id: id, ad: ad, tel: tel, arac: arac } };
+    d.sh.appendRow([id, txt_(ad), "'" + tel, arac, 'Aktif', simdi, ozet_(pin, tuz), tuz, token, simdi, txt_(depo)]);
+    return { token: token, kurye: { id: id, ad: ad, tel: tel, arac: arac, depo: depo } };
   });
 }
 
@@ -320,8 +323,8 @@ function kuryeDurum(token) {
   var bugun = bugunStr_();
   var hb = haftaBasi_(new Date());
   var acik = null;
-  var bug = { paket: 0, kazanc: 0 };
-  var hafta = { paket: 0, kazanc: 0, bekleyen: 0, odenen: 0 };
+  var bug = { paket: 0, kazanc: 0, iade: 0 };
+  var hafta = { paket: 0, kazanc: 0, bekleyen: 0, odenen: 0, iade: 0 };
   var son = [];
 
   for (var i = md.length - 1; i >= 0; i--) {
@@ -331,10 +334,10 @@ function kuryeDurum(token) {
     if (durum === DURUM.ACIK && !acik) acik = kuryeMesai_(r);
     var t = tarihStr_(r[M.TARIH]);
     if (durum !== DURUM.RED && durum !== DURUM.ACIK) {
-      var p = sayi_(r[M.PAKET]), kz = sayi_(r[M.KKAZANC]);
-      if (t === bugun) { bug.paket += p; bug.kazanc += kz; }
+      var p = sayi_(r[M.PAKET]), kz = sayi_(r[M.KKAZANC]), ia = sayi_(r[M.IADE]);
+      if (t === bugun) { bug.paket += p; bug.kazanc += kz; bug.iade += ia; }
       if (t >= hb) {
-        hafta.paket += p; hafta.kazanc += kz;
+        hafta.paket += p; hafta.kazanc += kz; hafta.iade += ia;
         if (durum === DURUM.BEKLIYOR) hafta.bekleyen += kz;
         if (String(r[M.ODEME]) === ODEME.VAR) hafta.odenen += kz;
       }
@@ -364,8 +367,9 @@ function kuryeDurum(token) {
   return {
     kurye: kuryeOzet_(k.r),
     acik: acik,
-    bugun: { paket: bug.paket, kazanc: yuvarla_(bug.kazanc), teslim: bugunTeslim, olmadi: bugunOlmadi },
-    hafta: { paket: hafta.paket, kazanc: yuvarla_(hafta.kazanc), bekleyen: yuvarla_(hafta.bekleyen), odenen: yuvarla_(hafta.odenen) },
+    bugun: { paket: bug.paket, kazanc: yuvarla_(bug.kazanc), iade: bug.iade, teslim: bugunTeslim, olmadi: bugunOlmadi },
+    hafta: { paket: hafta.paket, kazanc: yuvarla_(hafta.kazanc), iade: hafta.iade, bekleyen: yuvarla_(hafta.bekleyen), odenen: yuvarla_(hafta.odenen) },
+    depo: sonDepo_(md, k.r),
     son: son,
     paketler: paketler,
     ucret: ay.kuryeUcret,
@@ -386,8 +390,8 @@ function kuryeGecmis(token, bas, bit) {
 
   var md = veri_(SAYFA.MESAI).rows;
   var kid = String(k.r[K.ID]);
-  var ozet = { mesai: 0, paket: 0, kazanc: 0, dk: 0, odenen: 0, odenecek: 0, onayBekleyen: 0, reddedilen: 0 };
-  var aylar = {};
+  var ozet = { mesai: 0, paket: 0, iade: 0, kazanc: 0, dk: 0, odenen: 0, odenecek: 0, onayBekleyen: 0, reddedilen: 0 };
+  var aylar = {}, gunler = {};
   var liste = [];
   var LIMIT = 500;
 
@@ -400,8 +404,14 @@ function kuryeGecmis(token, bas, bit) {
     if (liste.length < LIMIT) liste.push(kuryeMesai_(r));
     if (durum === DURUM.ACIK) continue;
     if (durum === DURUM.RED) { ozet.reddedilen++; continue; }
-    var p = sayi_(r[M.PAKET]), kz = sayi_(r[M.KKAZANC]);
-    ozet.mesai++; ozet.paket += p; ozet.kazanc += kz; ozet.dk += sayi_(r[M.SURE]);
+    var p = sayi_(r[M.PAKET]), kz = sayi_(r[M.KKAZANC]), ia = sayi_(r[M.IADE]);
+    ozet.mesai++; ozet.paket += p; ozet.iade += ia; ozet.kazanc += kz; ozet.dk += sayi_(r[M.SURE]);
+    var g = gunler[tarih] || (gunler[tarih] = { tarih: tarih, mesai: 0, paket: 0, iade: 0, kazanc: 0, dk: 0, bekleyen: 0, odendi: 0, depolar: [] });
+    g.mesai++; g.paket += p; g.iade += ia; g.kazanc += kz; g.dk += sayi_(r[M.SURE]);
+    if (durum === DURUM.BEKLIYOR) g.bekleyen++;
+    if (String(r[M.ODEME]) === ODEME.VAR) g.odendi++;
+    var dp = String(r[M.DEPO] || '').trim();
+    if (dp && g.depolar.indexOf(dp) < 0) g.depolar.push(dp);
     if (String(r[M.ODEME]) === ODEME.VAR) ozet.odenen += kz;
     else ozet.odenecek += kz;
     if (durum === DURUM.BEKLIYOR) ozet.onayBekleyen += kz;
@@ -416,7 +426,8 @@ function kuryeGecmis(token, bas, bit) {
     aylar[x].kazanc = yuvarla_(aylar[x].kazanc);
     return aylar[x];
   });
-  return { bas: bas, bit: bit, ozet: ozet, aylar: ayListe, mesailer: liste, kesik: liste.length >= LIMIT };
+  var gunListe = Object.keys(gunler).sort().reverse().map(function (x) { gunler[x].kazanc = yuvarla_(gunler[x].kazanc); return gunler[x]; });
+  return { bas: bas, bit: bit, ozet: ozet, aylar: ayListe, gunler: gunListe, mesailer: liste, kesik: liste.length >= LIMIT };
 }
 
 /** Mesai başlat. Fotoğraf istenmez (eski ekrandan gelirse yine kaydedilir). */
@@ -433,15 +444,41 @@ function mesaiBaslat(token, fotoDataUrl) {
     var url = foto ? fotoKaydet_(foto, String(k.r[K.AD]) + ' ' + fmt_(simdi, 'yyyy-MM-dd HH-mm'), 'FOTO_KLASOR', 'BZG Kurye Giriş Fotoğrafları') : '';
     var id = 'M' + kisaId_();
     d.sh.appendRow([id, kid, txt_(k.r[K.AD]), "'" + fmt_(simdi, 'yyyy-MM-dd'), simdi, url,
-      '', '', '', '', '', '', '', DURUM.ACIK, ODEME.YOK, '', '']);
+      '', '', '', '', '', '', '', DURUM.ACIK, ODEME.YOK, '', '', '', txt_(sonDepo_(d.rows, k.r)), '']);
     return { ok: true, id: id };
   });
 }
 
-/** Mesai bitir: paket sayısı bu mesaide teslim edilen paketlerden otomatik hesaplanır.
- *  (Eski ekran paket sayısını elle gönderir; geçiş döneminde o sayı kullanılır.) */
-function mesaiBitir(token, eskiPaketGirdi) {
-  var elle = eskiPaketGirdi === undefined || eskiPaketGirdi === null || String(eskiPaketGirdi) === '' ? null : paketDogrula_(eskiPaketGirdi);
+/** Kuryenin son çalıştığı depo: son kapanan mesaideki depo, yoksa kayıtta yazdığı depo. */
+function sonDepo_(md, kr) {
+  var kid = String(kr[K.ID]);
+  for (var i = md.length - 1; i >= 0; i--) {
+    if (String(md[i][M.KID]) === kid && String(md[i][M.DEPO] || '').trim()) return String(md[i][M.DEPO]).trim();
+  }
+  return String(kr[K.DEPO] || '').trim();
+}
+
+function iadeDogrula_(x) {
+  var s = String(x === undefined || x === null ? '' : x).trim();
+  if (s === '') return 0;
+  if (!/^\d{1,4}$/.test(s)) throw new Error('İade paket sayısını rakamla girin.');
+  var n = Number(s);
+  if (n > 2000) throw new Error('İade paket sayısı çok yüksek, kontrol edin.');
+  return n;
+}
+
+/** Mesai bitir. Kurye teslim ettiği (attığı) paketi, iade paketi ve çalıştığı depoyu yazar;
+ *  hakediş teslim edilen paketten hesaplanır. Uygulamada okutulan teslim sayısı da kontrol için kaydedilir.
+ *  (Eski ekran yalnızca sayı ya da hiçbir şey gönderir; o zaman eskisi gibi çalışır.) */
+function mesaiBitir(token, girdi) {
+  var yeni = girdi !== null && typeof girdi === 'object';
+  var elle = null, iade = '', depo = null;
+  if (yeni) {
+    elle = paketDogrula_(girdi.teslim);
+    iade = iadeDogrula_(girdi.iade);
+    depo = alan_(girdi.depo, 60);
+    if (depo.length < 2) throw new Error('Çalıştığın depoyu yaz.');
+  } else if (girdi !== undefined && girdi !== null && String(girdi) !== '') elle = paketDogrula_(girdi);
   return kilitle_(function () {
     var k = kuryeBul_(token);
     var d = veri_(SAYFA.MESAI);
@@ -450,15 +487,20 @@ function mesaiBitir(token, eskiPaketGirdi) {
     if (i < 0) throw new Error('Açık mesain bulunamadı.');
     var r = d.rows[i];
     var pd = veri_(SAYFA.PAKET).rows;
-    var paket = elle === null ? mesaiPaketSay_(pd, String(r[M.ID])) : elle;
+    var uyg = mesaiPaketSay_(pd, String(r[M.ID]));
+    var paket = elle === null ? uyg : elle;
     var kalan = 0;
     pd.forEach(function (x) {
       var du = String(x[P.DURUM]);
       if (String(x[P.KID]) === kid && (du === PD.KURYEDE || du === PD.YOLDA || du === PD.OLMADI)) kalan++;
     });
     var s = kapat_(d.sh, i + 2, r, paket, ayarlar_(), new Date(), false);
+    var dep = depo === null ? String(r[M.DEPO] || sonDepo_(d.rows, k.r)) : depo;
+    d.sh.getRange(i + 2, M.IADE + 1, 1, 3).setValues([[iade, txt_(dep), uyg]]);
+    if (depo && !String(k.r[K.DEPO] || '').trim()) k.sh.getRange(k.satir, K.DEPO + 1).setValue(txt_(depo));
+    CacheService.getScriptCache().remove('depolar_v1');
     konumSil_(kid);
-    return { ok: true, paket: paket, kazanc: s.kk, durum: s.durum, kalan: kalan, sure: s.sure };
+    return { ok: true, paket: paket, iade: iade === '' ? 0 : iade, depo: dep, uyg: uyg, kazanc: s.kk, durum: s.durum, kalan: kalan, sure: s.sure };
   });
 }
 
@@ -717,13 +759,13 @@ function yoneticiVeri(token, bas, bit) {
     var o = kuryeOzet_(r);
     o.durum = String(r[K.DURUM] || 'Aktif');
     o.kayit = fmt_(r[K.KAYIT], 'dd.MM.yyyy');
-    o.paket = 0; o.kazanc = 0; o.sirket = 0; o.mesai = 0; o.dk = 0; o.sahada = false; o.elde = 0;
+    o.paket = 0; o.iade = 0; o.kazanc = 0; o.sirket = 0; o.mesai = 0; o.dk = 0; o.sahada = false; o.elde = 0;
     kuryeler[o.id] = o;
   });
 
   var mesailer = [];
   var sahada = [];
-  var ozet = { paket: 0, kazanc: 0, sirket: 0, ciro: 0, mesai: 0, bekleyen: 0 };
+  var ozet = { paket: 0, iade: 0, kazanc: 0, sirket: 0, ciro: 0, mesai: 0, bekleyen: 0 };
   var mesaiPaket = {};
   pd.forEach(function (r) {
     if (String(r[P.DURUM]) === PD.TESLIM && r[P.MESAI]) mesaiPaket[String(r[P.MESAI])] = (mesaiPaket[String(r[P.MESAI])] || 0) + 1;
@@ -741,9 +783,9 @@ function yoneticiVeri(token, bas, bit) {
     mesailer.push(o);
     if (durum === DURUM.BEKLIYOR) ozet.bekleyen++;
     if (durum === DURUM.RED || durum === DURUM.ACIK) return;
-    ozet.paket += o.paket; ozet.kazanc += o.kazanc; ozet.sirket += o.sirket; ozet.mesai++;
+    ozet.paket += o.paket; ozet.iade += o.iade; ozet.kazanc += o.kazanc; ozet.sirket += o.sirket; ozet.mesai++;
     var k = kuryeler[o.kuryeId];
-    if (k) { k.paket += o.paket; k.kazanc += o.kazanc; k.sirket += o.sirket; k.mesai++; k.dk += o.sure; }
+    if (k) { k.paket += o.paket; k.iade += o.iade; k.kazanc += o.kazanc; k.sirket += o.sirket; k.mesai++; k.dk += o.sure; }
   });
   ozet.ciro = yuvarla_(ozet.kazanc + ozet.sirket);
   ozet.kazanc = yuvarla_(ozet.kazanc);
@@ -813,6 +855,8 @@ function mesaiGuncelle(token, id, g) {
       d.sh.getRange(satir, M.DURUM + 1).setValue(g.durum);
     }
     if (g.not !== undefined && g.not !== null) d.sh.getRange(satir, M.NOT + 1).setValue(txt_(g.not));
+    if (g.iade !== undefined && g.iade !== null && String(g.iade) !== '') d.sh.getRange(satir, M.IADE + 1).setValue(iadeDogrula_(g.iade));
+    if (g.depo !== undefined && g.depo !== null) d.sh.getRange(satir, M.DEPO + 1).setValue(txt_(alan_(g.depo, 60)));
     return { ok: true };
   });
 }
@@ -1693,7 +1737,24 @@ function veri_(ad) {
     geoSurumKontrol_(d);
     return d;
   }
+  var bas = ad === SAYFA.KURYE ? KURYE_BASLIK : ad === SAYFA.MESAI ? MESAI_BASLIK : null;
+  if (bas) {
+    sutunKontrol_(sh, bas);
+    v.forEach(function (r) { while (r.length < bas.length) r.push(''); });
+  }
   return { sh: sh, rows: v };
+}
+
+/** Eski tablolara yeni sütunları (İade Paket, Depo…) başlıklarıyla ekler; her çalışmada bir kez bakar. */
+var SUTUN_TAMAM_ = {};
+function sutunKontrol_(sh, baslik) {
+  var ad = sh.getName();
+  if (SUTUN_TAMAM_[ad]) return;
+  SUTUN_TAMAM_[ad] = true;
+  var n = sh.getLastColumn();
+  if (n >= baslik.length) return;
+  if (typeof sh.getMaxColumns === 'function' && sh.getMaxColumns() < baslik.length) sh.insertColumnsAfter(sh.getMaxColumns(), baslik.length - sh.getMaxColumns());
+  sh.getRange(1, n + 1, 1, baslik.length - n).setValues([baslik.slice(n)]).setFontWeight('bold');
 }
 
 function ayarlar_() {
@@ -1800,7 +1861,22 @@ function kapat_(sh, satir, r, paket, ay, cikis, yonetici) {
 }
 
 function kuryeOzet_(r) {
-  return { id: String(r[K.ID]), ad: String(r[K.AD]), tel: tel_(r[K.TEL]), arac: String(r[K.ARAC] || 'Motorlu') };
+  return { id: String(r[K.ID]), ad: String(r[K.AD]), tel: tel_(r[K.TEL]), arac: String(r[K.ARAC] || 'Motorlu'),
+    depo: String(r[K.DEPO] === undefined || r[K.DEPO] === null ? '' : r[K.DEPO]) };
+}
+
+/** Herkese açık: kayıt ve mesai ekranında önerilecek depo adları (kuryelerin yazdıkları). */
+function depoListesi() {
+  var c = CacheService.getScriptCache(), x = c.get('depolar_v1');
+  if (x) { try { return JSON.parse(x); } catch (e) { /* yeniden oku */ } }
+  var say = {};
+  var ekle = function (v) { var d = alan_(v, 60); if (d.length >= 2) say[d] = (say[d] || 0) + 1; };
+  veri_(SAYFA.KURYE).rows.forEach(function (r) { ekle(r[K.DEPO]); });
+  var md = veri_(SAYFA.MESAI).rows;
+  for (var i = Math.max(0, md.length - 500); i < md.length; i++) ekle(md[i][M.DEPO]);
+  var l = Object.keys(say).sort(function (a, b) { return say[b] - say[a] || a.localeCompare(b, 'tr'); }).slice(0, 40);
+  try { c.put('depolar_v1', JSON.stringify(l), 600); } catch (e) { /* yoksay */ }
+  return l;
 }
 
 function aktifKurye_(kuryeId) {
@@ -1831,7 +1907,10 @@ function mesaiOzet_(r) {
     durum: String(r[M.DURUM]),
     odeme: String(r[M.ODEME] || ODEME.YOK),
     foto: String(r[M.FOTO] || ''),
-    not: String(r[M.NOT] || '')
+    not: String(r[M.NOT] || ''),
+    iade: sayi_(r[M.IADE]),
+    depo: String(r[M.DEPO] === undefined || r[M.DEPO] === null ? '' : r[M.DEPO]),
+    uyg: String(r[M.UYG]) === '' || r[M.UYG] === undefined ? null : sayi_(r[M.UYG])
   };
 }
 

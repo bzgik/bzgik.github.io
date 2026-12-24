@@ -39,6 +39,7 @@ function girisEkrani(sekme) {
       '<form id="fKayit"><label for="rAd">Ad soyad</label><input id="rAd" autocomplete="name" required>' +
       '<label for="rTel">Telefon numarası</label><input id="rTel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="05XX XXX XX XX" required>' +
       '<label for="rArac">Araç tipi</label><select id="rArac"><option>Motorlu</option><option>Araçlı</option></select>' +
+      '<label for="rDepo">Çalışacağın depo</label><input id="rDepo" list="depoListe" maxlength="60" autocomplete="off" placeholder="Örn. Birgünde Kargo Bahçelievler" required><datalist id="depoListe"></datalist>' +
       '<div class="iki"><div><label for="rPin">Şifre belirle</label><input id="rPin" type="password" inputmode="numeric" maxlength="6" placeholder="4-6 rakam" required></div>' +
       '<div><label for="rPin2">Şifre tekrar</label><input id="rPin2" type="password" inputmode="numeric" maxlength="6" required></div></div>' +
       '<button class="btn mt" type="submit">Kayıt ol</button><div id="rHata"></div></form>' +
@@ -47,6 +48,7 @@ function girisEkrani(sekme) {
   $app.innerHTML = h + '</div></div>';
   var f = document.getElementById(sekme === 'giris' ? 'fGiris' : 'fKayit');
   f.addEventListener('submit', function (e) { e.preventDefault(); sekme === 'giris' ? girisYap(f) : kayitOl(f); });
+  if (sekme !== 'giris') depoOnerileri();
 }
 
 function girisYap(f) {
@@ -63,9 +65,22 @@ function kayitOl(f) {
   if (pin !== pin2) { hataGoster(hEl, 'Şifreler aynı değil.'); return; }
   var bitti = mesgul(f.querySelector('button'), 'Kaydediliyor…');
   var tel = document.getElementById('rTel').value;
-  api('kuryeKayit', { ad: document.getElementById('rAd').value, tel: tel, arac: document.getElementById('rArac').value, pin: pin })
+  var depoAd = document.getElementById('rDepo').value.trim();
+  if (depoAd.length < 2) { bitti(); hataGoster(hEl, 'Çalışacağın depoyu yaz.'); return; }
+  api('kuryeKayit', { ad: document.getElementById('rAd').value, tel: tel, arac: document.getElementById('rArac').value, pin: pin, depo: depoAd })
     .then(function (r) { depo.koy(KT, r.token); depo.koy('bzg_kurye_tel', tel); S.veri = null; bildir('Kaydın tamamlandı, hoş geldin!'); yukle(true); })
     .catch(function (e) { bitti(); hataGoster(hEl, e); });
+}
+
+/* Depo adları için öneri listesi (yazarken açılır; listede yoksa kurye kendisi yazar) */
+var DEPOLAR = null;
+function depoOnerileri() {
+  var doldur = function () {
+    var dl = document.getElementById('depoListe');
+    if (dl && DEPOLAR) dl.innerHTML = DEPOLAR.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  };
+  if (DEPOLAR) { doldur(); return; }
+  api('depoListesi').then(function (l) { DEPOLAR = Array.isArray(l) ? l : []; doldur(); }).catch(function () { DEPOLAR = []; });
 }
 
 function oturumKapat(mesaj) {
@@ -533,20 +548,56 @@ function mesaiBasla(btn, sonra) {
 function mesaiBitirModal() {
   var a = S.veri.acik; if (!a) return;
   var kalan = S.veri.paketler.length;
-  modalAc('<h2 style="padding-right:44px">Mesaiyi bitir</h2><p class="soluk">Giriş ' + esc(a.giris) + ' · ' + esc(gecen(a.girisMs)) + '</p>' +
-    '<div class="istat mt"><div class="kutu"><div class="e">TESLİM</div><div class="d">' + sayiF(a.paket) + '</div><div class="a">paket</div></div>' +
-    '<div class="kutu ana"><div class="e">KAZANÇ</div><div class="d">' + esc(tl(a.kazanc)) + '</div><div class="a">' + sayiF(a.paket) + ' × ' + esc(tl(S.veri.ucret)) + '</div></div></div>' +
-    (kalan ? '<div class="uyari-bant">Üzerinde teslim edilmemiş ' + kalan + ' paket var. Mesaiyi bitirsen de paketler sende kalır, sonraki mesaide teslim edebilirsin.</div>' : '') +
-    (S.veri.onay ? '<p class="not-kucuk">Mesain yönetici onayından sonra ödemeye geçer.</p>' : '') +
-    '<button class="btn mt" data-is="mesaiBitirGonder">Mesaiyi bitir</button><button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mbHata"></div>', { odak: false });
+  var yeni = S.veri.depo !== undefined; // sunucu sürüm 9+: teslim, iade ve depo kurye tarafından yazılır
+  var h = '<h2 style="padding-right:44px">Mesaiyi bitir</h2><p class="soluk">Giriş ' + esc(a.giris) + ' · ' + esc(gecen(a.girisMs)) + '</p>';
+  if (yeni) {
+    h += '<form id="fBitir" novalidate>' +
+      '<label for="mbDepo">Çalıştığın depo</label><input id="mbDepo" list="depoListe" maxlength="60" autocomplete="off" value="' + esc(S.veri.depo || S.veri.kurye.depo || '') + '" placeholder="Örn. Birgünde Kargo Bahçelievler"><datalist id="depoListe"></datalist>' +
+      '<div class="iki"><div><label for="mbTeslim">Teslim ettiğin paket</label><input id="mbTeslim" type="number" inputmode="numeric" min="0" max="2000" value="' + (a.paket > 0 ? a.paket : '') + '" placeholder="0"></div>' +
+      '<div><label for="mbIade">İade paket</label><input id="mbIade" type="number" inputmode="numeric" min="0" max="2000" placeholder="0"></div></div>' +
+      (a.paket > 0 ? '<p class="not-kucuk">Uygulamada okutarak teslim ettiğin: ' + sayiF(a.paket) + ' paket.</p>' : '') +
+      '<div class="istat mt"><div class="kutu ana tam"><div class="e">BUGÜNKÜ HAKEDİŞİN</div><div class="d" id="mbKazanc">' + esc(tl(a.paket > 0 ? a.paket * S.veri.ucret : 0)) + '</div>' +
+      '<div class="a" id="mbHesap">' + sayiF(a.paket > 0 ? a.paket : 0) + ' paket × ' + esc(tl(S.veri.ucret)) + '</div></div></div>' +
+      '<p class="not-kucuk">Hakediş teslim ettiğin paketten hesaplanır; iade paketler ayrıca kaydedilir.</p>' +
+      (kalan ? '<div class="uyari-bant">Uygulamada üzerinde ' + kalan + ' paket görünüyor. Mesaiyi bitirsen de bu paketler sende kalır.</div>' : '') +
+      (S.veri.onay ? '<p class="not-kucuk">Mesain yönetici onayından sonra ödemeye geçer.</p>' : '') +
+      '<button class="btn mt" type="submit" id="mbGonder">Mesaiyi bitir</button><button class="btn ikincil mt8" type="button" data-is="kapat">Vazgeç</button><div id="mbHata"></div></form>';
+  } else {
+    h += '<div class="istat mt"><div class="kutu"><div class="e">TESLİM</div><div class="d">' + sayiF(a.paket) + '</div><div class="a">paket</div></div>' +
+      '<div class="kutu ana"><div class="e">KAZANÇ</div><div class="d">' + esc(tl(a.kazanc)) + '</div><div class="a">' + sayiF(a.paket) + ' × ' + esc(tl(S.veri.ucret)) + '</div></div></div>' +
+      (kalan ? '<div class="uyari-bant">Üzerinde teslim edilmemiş ' + kalan + ' paket var. Mesaiyi bitirsen de paketler sende kalır, sonraki mesaide teslim edebilirsin.</div>' : '') +
+      (S.veri.onay ? '<p class="not-kucuk">Mesain yönetici onayından sonra ödemeye geçer.</p>' : '') +
+      '<button class="btn mt" data-is="mesaiBitirGonder">Mesaiyi bitir</button><button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mbHata"></div>';
+  }
+  modalAc(h, { odak: false });
+  if (!yeni) return;
+  depoOnerileri();
+  var hesapla = function () {
+    var n = Number(document.getElementById('mbTeslim').value) || 0;
+    document.getElementById('mbKazanc').textContent = tl(n * S.veri.ucret);
+    document.getElementById('mbHesap').textContent = sayiF(n) + ' paket × ' + tl(S.veri.ucret);
+  };
+  document.getElementById('mbTeslim').addEventListener('input', hesapla);
+  document.getElementById('fBitir').addEventListener('submit', function (e) { e.preventDefault(); mesaiBitirGonder(document.getElementById('mbGonder')); });
+  if (!(a.paket > 0)) setTimeout(function () { var t = document.getElementById('mbTeslim'); if (t) t.focus(); }, 300);
 }
 function mesaiBitirGonder(btn) {
+  var hEl = document.getElementById('mbHata');
+  var girdi;
+  if (document.getElementById('fBitir')) {
+    var teslim = document.getElementById('mbTeslim').value.trim(), iade = document.getElementById('mbIade').value.trim(), depoAd = document.getElementById('mbDepo').value.trim();
+    if (depoAd.length < 2) { hataGoster(hEl, 'Çalıştığın depoyu yaz.'); document.getElementById('mbDepo').focus(); return; }
+    if (!/^\d{1,4}$/.test(teslim)) { hataGoster(hEl, 'Teslim ettiğin paket sayısını yaz (hiç yoksa 0).'); document.getElementById('mbTeslim').focus(); return; }
+    if (!/^\d{1,4}$/.test(iade)) { hataGoster(hEl, 'İade paket sayısını yaz (hiç yoksa 0).'); document.getElementById('mbIade').focus(); return; }
+    girdi = { teslim: teslim, iade: iade, depo: depoAd };
+  }
   var bitti = mesgul(btn, 'Bitiriliyor…');
-  api('mesaiBitir', token()).then(function (r) {
+  (girdi ? api('mesaiBitir', token(), girdi) : api('mesaiBitir', token())).then(function (r) {
     konumDurdur(); modalKapat();
-    bildir('Mesai bitti: ' + sayiF(r.paket) + ' paket, ' + tl(r.kazanc) + '. Eline sağlık!');
+    bildir('Mesai bitti: ' + sayiF(r.paket) + ' paket' + (r.iade ? ', ' + sayiF(r.iade) + ' iade' : '') + ' · ' + tl(r.kazanc) + '. Eline sağlık!');
+    if (S.kg) S.kg.veri = null;
     yukle();
-  }).catch(function (e) { bitti(); hataIsle(e, document.getElementById('mbHata')); });
+  }).catch(function (e) { bitti(); hataIsle(e, hEl); });
 }
 
 /* ================================================================= */
@@ -751,12 +802,12 @@ function hesapHtml() {
   if (S.ekran === 'destek') return destekHtml();
   if (S.ekran === 'yardim') return yardimHtml();
   var d = S.veri, k = d.kurye;
-  var h = '<div class="profil"><div class="avatar">' + esc(basHarfler(k.ad)) + '</div><div><b>' + esc(k.ad) + '</b><span>' + esc(telGoster(k.tel)) + ' · ' + esc(k.arac) + ' kurye</span></div></div>';
+  var h = '<div class="profil"><div class="avatar">' + esc(basHarfler(k.ad)) + '</div><div><b>' + esc(k.ad) + '</b><span>' + esc(telGoster(k.tel)) + ' · ' + esc(k.arac) + ' kurye' + (k.depo ? ' · ' + esc(k.depo) : '') + '</span></div></div>';
   h += '<div class="kazanc-ozet" data-is="ekran" data-e="kazanc" role="button"><div><div class="e">BU HAFTA KAZANCIN</div><div class="d">' + esc(tl(d.hafta.kazanc)) + '</div>' +
     '<div class="a">Bugün ' + esc(tl(d.bugun.kazanc)) + ' · ' + sayiF(d.bugun.paket) + ' paket</div></div>' + IK.ok + '</div>';
   h += '<div class="menu">' +
     menuOge('kazanc', IK.cuzdan, 'Kazançlarım', 'Günlük, haftalık ve aylık kazanç') +
-    menuOge('gecmis', IK.saat, 'Mesai geçmişim', 'Tüm mesailerin ve ödemelerin') +
+    menuOge('gecmis', IK.saat, 'Hakediş ve geçmiş', 'Gün gün hakediş, geçmiş tarihler') +
     menuOge('ayarlar', IK.ayar, 'Ayarlar', 'Şifre, konum, tarama sesi') +
     menuOge('destek', IK.destek, 'Müşteri hizmetleri', d.destek ? telGoster(d.destek) : 'İletişim') +
     menuOge('yardim', IK.soru, 'Nasıl kullanılır?', 'Kısa kullanım rehberi') + '</div>';
@@ -780,12 +831,13 @@ function kazancHtml() {
   var h = altEkranBas('Kazançlarım');
   if (a) h += '<div class="bilgi-bant">Açık mesaide: ' + sayiF(a.paket) + ' paket · ' + esc(tl(a.kazanc)) + '</div>';
   h += '<div class="istat">' +
-    '<div class="kutu"><div class="e">BUGÜN PAKET</div><div class="d">' + sayiF(d.bugun.paket) + '</div></div>' +
+    '<div class="kutu"><div class="e">BUGÜN PAKET</div><div class="d">' + sayiF(d.bugun.paket) + '</div>' + (d.bugun.iade ? '<div class="a">' + sayiF(d.bugun.iade) + ' iade</div>' : '') + '</div>' +
     '<div class="kutu"><div class="e">BUGÜN KAZANÇ</div><div class="d">' + esc(tl(d.bugun.kazanc)) + '</div></div>' +
-    '<div class="kutu"><div class="e">BU HAFTA PAKET</div><div class="d">' + sayiF(hb.paket) + '</div></div>' +
+    '<div class="kutu"><div class="e">BU HAFTA PAKET</div><div class="d">' + sayiF(hb.paket) + '</div>' + (hb.iade ? '<div class="a">' + sayiF(hb.iade) + ' iade</div>' : '') + '</div>' +
     '<div class="kutu ana"><div class="e">BU HAFTA KAZANÇ</div><div class="d">' + esc(tl(hb.kazanc)) + '</div>' +
     (altH.length ? '<div class="a">' + esc(altH.join(' · ')) + '</div>' : '') + '</div></div>';
-  h += '<p class="not-kucuk" style="margin:-4px 0 14px">Paket başı ' + esc(tl(d.ucret)) + '. Kazancın teslim ettiğin paketlerden otomatik hesaplanır.</p>';
+  h += '<p class="not-kucuk" style="margin:-4px 0 14px">Paket başı ' + esc(tl(d.ucret)) + '. Hakedişin mesai sonunda yazdığın teslim paket sayısından hesaplanır.</p>';
+  h += '<button class="btn ikincil" data-is="ekran" data-e="gecmis" style="margin-bottom:14px">' + IK.saat + ' Gün gün hakedişim ve geçmiş tarihler</button>';
   h += '<div class="kart"><div class="kart-bas"><h2>Son mesailerim</h2>' + (d.son.length ? '<button class="metin-btn" data-is="ekran" data-e="gecmis">Tümü →</button>' : '') + '</div>';
   if (!d.son.length) h += '<div class="bos-mesaj">Henüz mesai kaydın yok.</div>';
   d.son.forEach(function (m) { h += mesaiSatir(m); });
@@ -799,7 +851,8 @@ function mesaiSatir(m) {
   var acik = m.durum === 'Mesaide';
   var paket = acik && S.veri.acik && S.veri.acik.id === m.id ? S.veri.acik.paket : m.paket;
   var kazanc = acik && S.veri.acik && S.veri.acik.id === m.id ? S.veri.acik.kazanc : m.kazanc;
-  return '<div class="satir"><div class="sol"><b>' + esc(m.tarihGoster) + '</b><span>' + esc(m.giris) + ' – ' + esc(m.cikis || '…') + ' · ' + sayiF(paket) + ' paket</span></div>' +
+  return '<div class="satir"><div class="sol"><b>' + esc(m.tarihGoster) + '</b><span>' + esc(m.giris) + ' – ' + esc(m.cikis || '…') + ' · ' + sayiF(paket) + ' paket' +
+    (m.iade ? ' · ' + sayiF(m.iade) + ' iade' : '') + (m.depo ? ' · ' + esc(m.depo) : '') + '</span></div>' +
     '<div class="sag">' + esc(tl(kazanc)) + '<br>' + mesaiChip(m.durum, m.odeme) + '</div></div>';
 }
 
@@ -830,7 +883,7 @@ function gecmisYukle() {
 function gecmisHtml() {
   if (!S.kg.bas) kgAralik('buay');
   var on = [['buhafta', 'Bu hafta'], ['gecenhafta', 'Geçen hafta'], ['buay', 'Bu ay'], ['gecenay', 'Geçen ay'], ['buyil', 'Bu yıl'], ['gecenyil', 'Geçen yıl'], ['ozel', 'Tarih seç']];
-  var h = altEkranBas('Mesai geçmişim') + '<div class="filtre">' + on.map(function (x) {
+  var h = altEkranBas('Hakediş ve geçmiş') + '<div class="filtre">' + on.map(function (x) {
     return '<button class="on ' + (S.kg.aralik === x[0] ? 'aktif' : '') + '" data-is="kgAralik" data-a="' + x[0] + '">' + x[1] + '</button>';
   }).join('') + '</div>';
   if (S.kg.aralik === 'ozel') {
@@ -843,16 +896,33 @@ function gecmisHtml() {
   if (!S.kg.veri && !S.kg.yukleniyor) setTimeout(gecmisYukle, 0);
   return h + '<div id="kgSonuc">' + (S.kg.veri ? kgSonucHtml(S.kg.veri) : '<div class="yukleniyor"><span class="donuyor"></span></div>') + '</div>';
 }
+function gunAdiF(t) {
+  var p = String(t).split('-'); if (p.length !== 3) return t;
+  var g = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'][g.getDay()] + ', ' + p[2] + '.' + p[1] + '.' + p[0];
+}
 function kgSonucHtml(d) {
   var o = d.ozet, h = '';
   var odenecekAlt = (o.onayBekleyen > 0 && S.veri.onay) ? tl(o.onayBekleyen) + ' onay bekliyor' : 'henüz ödenmedi';
   h += '<div class="istat">' +
     '<div class="kutu"><div class="e">MESAİ</div><div class="d">' + sayiF(o.mesai) + '</div><div class="a">' + esc(sureF(o.dk)) + '</div></div>' +
-    '<div class="kutu"><div class="e">PAKET</div><div class="d">' + sayiF(o.paket) + '</div></div>' +
+    '<div class="kutu"><div class="e">PAKET</div><div class="d">' + sayiF(o.paket) + '</div>' + (o.iade ? '<div class="a">' + sayiF(o.iade) + ' iade</div>' : '') + '</div>' +
     '<div class="kutu ana"><div class="e">TOPLAM KAZANÇ</div><div class="d">' + esc(tl(o.kazanc)) + '</div></div>' +
     '<div class="kutu"><div class="e">ÖDENDİ</div><div class="d">' + esc(tl(o.odenen)) + '</div></div>' +
     (o.odenecek > 0 ? '<div class="kutu vurgu tam"><div class="e">ÖDENECEK</div><div class="d">' + esc(tl(o.odenecek)) + '</div><div class="a">' + esc(odenecekAlt) + '</div></div>' : '') +
     '</div>';
+  if (d.gunler && d.gunler.length) {
+    h += '<div class="kart"><h2>Gün gün hakediş</h2>';
+    d.gunler.forEach(function (g) {
+      var ek = [sayiF(g.paket) + ' paket'];
+      if (g.iade) ek.push(sayiF(g.iade) + ' iade');
+      if (g.mesai > 1) ek.push(g.mesai + ' mesai');
+      if (g.depolar && g.depolar.length) ek.push(g.depolar.join(', '));
+      var chip = g.odendi && g.odendi === g.mesai ? '<span class="chip c-odendi">Ödendi</span>' : (g.bekleyen && S.veri.onay ? '<span class="chip c-bekliyor">Onay bekliyor</span>' : '<span class="chip c-onay">Onaylandı</span>');
+      h += '<div class="satir"><div class="sol"><b>' + esc(gunAdiF(g.tarih)) + '</b><span>' + esc(ek.join(' · ')) + '</span></div><div class="sag"><b>' + esc(tl(g.kazanc)) + '</b><br>' + chip + '</div></div>';
+    });
+    h += '</div>';
+  }
   if (d.aylar.length > 1) {
     h += '<div class="kart"><h2>Ay ay</h2>';
     d.aylar.forEach(function (a) {
@@ -906,7 +976,8 @@ function yardimHtml() {
     '<li><b>Yola çıktım:</b> Pakete giderken dokunursan müşteri seni takip linkinden canlı görür.</li>' +
     '<li><b>Teslim et:</b> Kime teslim ettiğini seç, istersen fotoğraf çek, "Teslim edildi"ye bas. Yanlış bastıysan 15 dakika içinde geri alabilirsin.</li>' +
     '<li><b>Teslim edilemedi:</b> Sebebini seç. Paket "Teslim edilemeyenler" altında kalır, tekrar deneyebilirsin.</li>' +
-    '<li><b>Mesaiyi bitir:</b> Gün sonunda "Bitir"e bas. Paket sayın ve kazancın otomatik hesaplanır.</li>' +
+    '<li><b>Mesaiyi bitir:</b> Gün sonunda "Bitir"e bas; çalıştığın depoyu, teslim ettiğin paketi ve iade paketi yaz. Hakedişin teslim ettiğin paketten hesaplanır.</li>' +
+    '<li><b>Hakediş:</b> Hesabım → "Hakediş ve geçmiş" ekranında gün gün hakedişini ve geçmiş tarihleri görürsün.</li>' +
     '</ol></div><p class="not-kucuk">Uygulamayı telefonuna yüklemek için Chrome menüsünden <b>Ana ekrana ekle / Uygulamayı yükle</b>\'yi seç.</p>';
 }
 
