@@ -87,7 +87,7 @@ function ilanDetay() {
     '<h2>' + esc(x.baslik) + '</h2>' + etiketler(x) +
     (x.ozet ? '<p class="ozet">' + esc(x.ozet) + '</p>' : '') +
     detayHtml(x.detay) +
-    (x.bolgeler.length ? '<p class="bolge-satir"><b>Çalışma bölgeleri:</b> ' + esc(x.bolgeler.join(', ')) + '</p>' : '') +
+    (x.bolgeler.length ? '<p class="bolge-satir"><b>Çalışma bölgeleri:</b> ' + esc(bolgeOzet(x.bolgeler)) + '</p>' : '') +
     '<div class="eylem">' + (B.formAcik ? '' : '<button class="btn" data-is="basvur">Başvur</button>') +
     '<button class="btn ikincil paylas" data-is="paylas" aria-label="İlanı paylaş">' + IK.kopya + ' Paylaş</button></div></article>';
   if (B.formAcik) h += formHtml(x);
@@ -118,10 +118,17 @@ function formHtml(x) {
     '<div class="alan" data-alan="yil"><label for="fYil">Model yılı <span class="zorunlu">*</span></label>' +
     '<select id="fYil" name="yil"><option value="">Seçin</option>' + yillar.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select><div class="alan-hata">Aracının model yılını seç.</div></div>';
   if (x.bolgeler.length) {
+    var gruplar = bolgeGruplari(x.bolgeler), cok = gruplar.length > 1;
     h += '<div class="alan" data-alan="bolge"><label>Çalışmak istediğin bölgeler <span class="zorunlu">*</span> <small>(birden fazla seçebilirsin)</small></label>' +
-      '<div class="secenekler">' + x.bolgeler.map(function (v) {
-        return '<label class="secenek" style="margin:0"><input type="checkbox" name="bolge" value="' + esc(v) + '"><span>' + esc(v) + '</span></label>';
-      }).join('') + '</div><button type="button" class="tumu" data-is="tumBolge">Tümünü seç</button><div class="alan-hata">Çalışmak istediğin en az bir bölge seç.</div></div>';
+      gruplar.map(function (g, i) {
+        return '<div class="bolge-grup" data-grup="' + i + '">' +
+          (cok ? '<div class="grup-bas"><b>' + esc(g[0]) + '</b><button type="button" class="tumu" data-is="tumBolge" data-g="' + i + '">Tümünü seç</button></div>' : '') +
+          '<div class="secenekler">' + g[1].map(function (v) {
+            return '<label class="secenek" style="margin:0"><input type="checkbox" name="bolge" value="' + esc(v) + '"><span>' + esc(v) + '</span></label>';
+          }).join('') + '</div></div>';
+      }).join('') +
+      (cok ? '' : '<button type="button" class="tumu" data-is="tumBolge" data-g="0">Tümünü seç</button>') +
+      '<div class="alan-hata">Çalışmak istediğin en az bir bölge seç.</div></div>';
   }
   h += '<div class="alan"><label>Daha önce kurye veya dağıtım işi yaptın mı?</label>' + radyo('deneyim', sec.deneyim || ['Var', 'Yok']) + '</div>' +
     '<div class="alan"><label>Ne zaman başlayabilirsin?</label>' + radyo('basla', sec.basla || ['Hemen', '1 hafta içinde', '2 hafta veya sonra']) + '</div>' +
@@ -276,7 +283,7 @@ document.addEventListener('click', function (e) {
       if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (window.innerWidth > 640) setTimeout(function () { document.getElementById('fAd').focus({ preventScroll: true }); }, 400); }
       break;
     case 'tumBolge': {
-      var kutular = document.querySelectorAll('#bForm input[name="bolge"]');
+      var kutular = document.querySelectorAll('#bForm .bolge-grup[data-grup="' + b.getAttribute('data-g') + '"] input[name="bolge"]');
       var hepsi = Array.prototype.every.call(kutular, function (k) { return k.checked; });
       kutular.forEach(function (k) { k.checked = !hepsi; });
       b.textContent = hepsi ? 'Tümünü seç' : 'Seçimi temizle';

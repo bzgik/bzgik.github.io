@@ -126,6 +126,27 @@ function basHarfler(ad) {
   return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toLocaleUpperCase('tr');
 }
 
+/* İstanbul ilçeleri (iş ilanı bölgeleri) */
+var ISTANBUL = { avrupa: ['Arnavutköy', 'Avcılar', 'Bağcılar', 'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca', 'Esenler', 'Esenyurt', 'Eyüpsultan', 'Fatih', 'Gaziosmanpaşa', 'Güngören', 'Kağıthane', 'Küçükçekmece', 'Sarıyer', 'Silivri', 'Sultangazi', 'Şişli', 'Zeytinburnu'],
+  anadolu: ['Adalar', 'Ataşehir', 'Beykoz', 'Çekmeköy', 'Kadıköy', 'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sultanbeyli', 'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar'] };
+function bolgeGruplari(liste) {
+  var g = [['Avrupa Yakası', []], ['Anadolu Yakası', []], ['Diğer', []]];
+  (liste || []).forEach(function (b) { (ISTANBUL.avrupa.indexOf(b) >= 0 ? g[0] : ISTANBUL.anadolu.indexOf(b) >= 0 ? g[1] : g[2])[1].push(b); });
+  g.forEach(function (x) { x[1].sort(function (a, b) { return a.localeCompare(b, 'tr'); }); });
+  return g.filter(function (x) { return x[1].length; });
+}
+/** Uzun bölge listesini kısaltır: "İstanbul'un tüm ilçeleri", "Avrupa Yakası'nın tamamı + Kadıköy" gibi. */
+function bolgeOzet(liste) {
+  liste = liste || [];
+  var var_ = function (l) { return l.every(function (x) { return liste.indexOf(x) >= 0; }); };
+  var av = var_(ISTANBUL.avrupa), an = var_(ISTANBUL.anadolu);
+  if (av && an && liste.length === ISTANBUL.avrupa.length + ISTANBUL.anadolu.length) return 'İstanbul\'un tüm ilçeleri';
+  var parca = [], kalan = liste.slice();
+  if (av) { parca.push('Avrupa Yakası\'nın tamamı'); kalan = kalan.filter(function (x) { return ISTANBUL.avrupa.indexOf(x) < 0; }); }
+  if (an) { parca.push('Anadolu Yakası\'nın tamamı'); kalan = kalan.filter(function (x) { return ISTANBUL.anadolu.indexOf(x) < 0; }); }
+  return parca.concat(kalan).join(', ');
+}
+
 /* Bildirim (isteğe bağlı eylem düğmesiyle) */
 function bildir(m, eylem, fn, sure) {
   var b = document.getElementById('bildirim');

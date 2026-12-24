@@ -1186,7 +1186,7 @@ function basvuruListeHtml() {
       '<dl class="bv-bilgi">' +
       '<dt>Telefon</dt><dd>' + (telLink(b.tel) ? '<a href="' + esc(telLink(b.tel)) + '">' + esc(telGoster(b.tel)) + '</a>' : esc(b.tel)) + '</dd>' +
       '<dt>Araç</dt><dd>' + esc([b.arac, b.model, b.yil].filter(function (x) { return x; }).join(' · ')) + '</dd>' +
-      (b.bolgeler.length ? '<dt>Bölgeler</dt><dd>' + esc(b.bolgeler.join(', ')) + '</dd>' : '') +
+      (b.bolgeler.length ? '<dt>Bölgeler</dt><dd>' + esc(bolgeOzet(b.bolgeler)) + '</dd>' : '') +
       (b.deneyim ? '<dt>Deneyim</dt><dd>' + esc(b.deneyim) + '</dd>' : '') +
       (b.basla ? '<dt>Başlama</dt><dd>' + esc(b.basla) + '</dd>' : '') +
       (b.not ? '<dt>Adayın notu</dt><dd>' + esc(b.not) + '</dd>' : '') +
@@ -1249,7 +1249,7 @@ function yIlanlar() {
 function ilanBulY(id) { return Y.il.veri ? Y.il.veri.ilanlar.filter(function (x) { return x.id === id; })[0] : null; }
 function ilanModal(id) {
   var x = id ? ilanBulY(id) : null;
-  x = x || { baslik: '', firma: '', konum: 'İstanbul · Avrupa Yakası', ucret: '', ozet: '', detay: 'İş detayı ve şartlar:\n', bolgeler: [], araclar: ['Binek', 'Doblo', 'Panelvan'], durum: 'Yayında', sira: (Y.il.veri ? Y.il.veri.ilanlar.length + 1 : 1) };
+  x = x || { baslik: '', firma: '', konum: 'İstanbul', ucret: '', ozet: '', detay: 'İş detayı ve şartlar:\n', bolgeler: [], araclar: ['Binek', 'Doblo', 'Panelvan'], durum: 'Yayında', sira: (Y.il.veri ? Y.il.veri.ilanlar.length + 1 : 1) };
   var diger = x.araclar.filter(function (a) { return ARAC_TIPLERI.indexOf(a) < 0; });
   modalAc('<h2 style="padding-right:44px">' + (id ? 'İlanı düzenle' : 'Yeni ilan') + '</h2><form id="fIlan">' +
     '<label for="iBaslik">İlan başlığı *</label><input id="iBaslik" maxlength="100" value="' + esc(x.baslik) + '" placeholder="Örn. Araçlı Kurye – Birgünde Kargo">' +
@@ -1261,6 +1261,8 @@ function ilanModal(id) {
     '<label for="iDetay">İş detayı ve şartlar</label><textarea id="iDetay" rows="9" style="min-height:190px">' + esc(x.detay) + '</textarea>' +
     '<p class="not-kucuk">Her satır ayrı bir madde olur. Sonu iki nokta (:) ile biten satır başlık olur, ör. "Aranan şartlar:".</p>' +
     '<label for="iBolge">Çalışma bölgeleri (adaylar bunlardan seçer)</label><textarea id="iBolge" rows="3" placeholder="Virgülle ayırın: Bahçelievler, Bakırköy">' + esc(x.bolgeler.join(', ')) + '</textarea>' +
+    '<div class="filtre" style="margin:8px 0 0"><button type="button" class="btn ikincil kucuk" data-is="ilBolge" data-b="hepsi">Tüm İstanbul (39 ilçe)</button>' +
+    '<button type="button" class="btn ikincil kucuk" data-is="ilBolge" data-b="avrupa">Avrupa Yakası</button><button type="button" class="btn ikincil kucuk" data-is="ilBolge" data-b="anadolu">Anadolu Yakası</button></div>' +
     '<label>Araç tipleri *</label><div class="liste-secenek il-arac">' + ARAC_TIPLERI.map(function (a) {
       return '<label style="display:inline-flex;gap:8px;align-items:center;margin:0 14px 8px 0;font-weight:600"><input type="checkbox" name="iArac" value="' + esc(a) + '"' + (x.araclar.indexOf(a) >= 0 ? ' checked' : '') + '> ' + esc(a) + '</label>';
     }).join('') + '</div><input id="iAracDiger" maxlength="80" value="' + esc(diger.join(', ')) + '" placeholder="Diğer araç tipleri (virgülle)" style="margin-top:4px">' +
@@ -1444,6 +1446,14 @@ document.addEventListener('click', function (e) {
       break;
     }
     case 'ilYeni': ilanModal(''); break;
+    case 'ilBolge': {
+      var tb = b.getAttribute('data-b'), alan = document.getElementById('iBolge');
+      var ek = tb === 'avrupa' ? ISTANBUL.avrupa : tb === 'anadolu' ? ISTANBUL.anadolu : ISTANBUL.avrupa.concat(ISTANBUL.anadolu);
+      var mevcut = alan.value.split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+      ek.forEach(function (x) { if (mevcut.indexOf(x) < 0) mevcut.push(x); });
+      alan.value = mevcut.join(', ');
+      break;
+    }
     case 'ilDuzenle': ilanModal(id); break;
     case 'ilBasvurular': Y.bv.gorunum = 'basvuru'; Y.bv.ilan = id; Y.bv.durum = 'hepsi'; ciz(); window.scrollTo(0, 0); break;
     case 'ilDurum': {

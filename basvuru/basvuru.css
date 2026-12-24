@@ -83,3 +83,6 @@ main.b-ic{padding-top:20px;padding-bottom:36px;min-height:50vh}
 .b-alt p{margin:0 0 8px}
 .b-alt a{color:var(--ana-koyu);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.bolge-grup+.bolge-grup{margin-top:14px}
+.grup-bas{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px;font-size:14px}
+.grup-bas .tumu{margin:0}

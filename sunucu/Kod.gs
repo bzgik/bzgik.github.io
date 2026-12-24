@@ -1296,10 +1296,12 @@ var BDURUM = ['Yeni', 'Arandı', 'Olumlu', 'Olumsuz', 'İşe başladı'];
 var DENEYIMLER = ['Var', 'Yok'];
 var BASLAMALAR = ['Hemen', '1 hafta içinde', '2 hafta veya sonra'];
 var KANAL_LINK = 'https://whatsapp.com/channel/0029VbEhT7OElagofNFGOj23';
+var ISTANBUL_AVRUPA = ['Arnavutköy', 'Avcılar', 'Bağcılar', 'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca', 'Esenler', 'Esenyurt', 'Eyüpsultan', 'Fatih', 'Gaziosmanpaşa', 'Güngören', 'Kağıthane', 'Küçükçekmece', 'Sarıyer', 'Silivri', 'Sultangazi', 'Şişli', 'Zeytinburnu'];
+var ISTANBUL_ANADOLU = ['Adalar', 'Ataşehir', 'Beykoz', 'Çekmeköy', 'Kadıköy', 'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sultanbeyli', 'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar'];
 var ILAN_ORNEK = {
   baslik: 'Araçlı Kurye – Birgünde Kargo',
   firma: 'Birgünde Kargo',
-  konum: 'İstanbul · Avrupa Yakası',
+  konum: 'İstanbul (tüm ilçeler)',
   ucret: 'Paket başı 40 TL',
   ozet: 'Kendi aracınla mahalle bazlı kargo dağıtımı. Günlük 80–120 paket, ödemeler aylık.',
   detay: ['İş detayı ve şartlar:',
@@ -1311,7 +1313,7 @@ var ILAN_ORNEK = {
     'Aranan şartlar:',
     'B sınıfı sürücü belgesi',
     'Akıllı telefon (BZG kurye uygulamasını kullanmak için)'].join('\n'),
-  bolgeler: ['Bahçelievler', 'Bakırköy', 'Zeytinburnu', 'Güngören', 'Bağcılar', 'Esenler', 'Küçükçekmece'],
+  bolgeler: ISTANBUL_AVRUPA.concat(ISTANBUL_ANADOLU),
   araclar: ['Binek', 'Doblo', 'Panelvan'],
   durum: ILAN_DURUM.YAYIN,
   sira: 1
