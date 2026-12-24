@@ -1,0 +1,85 @@
+/* BZG – iş ilanları ve başvuru sayfası */
+body.basvuru{background:var(--zemin)}
+.b-ic{max-width:720px;margin:0 auto;padding:0 16px}
+.b-ust{background:#111;color:#fff;padding:22px 0 26px}
+.b-logo{display:inline-block;color:#fff;text-decoration:none;font-weight:800;font-size:28px;letter-spacing:-.06em;line-height:1}
+.b-logo span{color:#2DD4BF}
+.b-logo small{display:block;font-size:11px;font-weight:400;letter-spacing:.12em;color:#B5B5AF;margin-top:4px}
+.b-ust h1{font-size:clamp(28px,7vw,40px);line-height:1.08;letter-spacing:-.03em;margin:22px 0 8px}
+.b-ust p{color:#C9C9C4;margin:0;font-size:16px}
+main.b-ic{padding-top:20px;padding-bottom:36px;min-height:50vh}
+.b-yukleniyor{display:flex;align-items:center;gap:10px;color:var(--gri);padding:30px 0}
+
+/* İlan listesi */
+.b-say{font-size:14px;color:var(--gri);margin:0 0 12px;font-weight:600}
+.ilan{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid var(--cizgi);border-radius:18px;padding:18px;margin-bottom:14px;cursor:pointer;color:inherit;font:inherit;text-decoration:none;transition:border-color .15s}
+.ilan:hover,.ilan:focus-visible{border-color:var(--ana);outline:none}
+.ilan .firma{font-size:13px;font-weight:700;color:var(--ana-koyu);letter-spacing:.02em}
+.ilan h2{font-size:20px;margin:4px 0 8px;letter-spacing:-.01em;line-height:1.2}
+.ilan p{color:var(--gri);font-size:15px;margin:0 0 12px;line-height:1.5}
+.etiketler{display:flex;flex-wrap:wrap;gap:6px}
+.etiket{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px;background:#F1EFEA;color:#3F3F3B}
+.etiket svg{width:15px;height:15px}
+.etiket.ucret{background:var(--ana-acik);color:var(--ana-koyu)}
+.ilan .incele{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--cizgi);font-weight:700;color:var(--ana-koyu);font-size:15px}
+.ilan .incele svg{width:20px;height:20px}
+.bos{background:#fff;border:1.5px dashed var(--cizgi);border-radius:18px;padding:26px 18px;text-align:center;color:var(--gri)}
+
+/* İlan detayı */
+.geri{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--yazi);font-weight:600;font-size:15px;padding:8px 0;min-height:44px;cursor:pointer}
+.geri svg{width:20px;height:20px}
+.detay{background:#fff;border:1.5px solid var(--cizgi);border-radius:18px;padding:20px 18px;margin:6px 0 16px}
+.detay .firma{font-size:13px;font-weight:700;color:var(--ana-koyu)}
+.detay h2{font-size:clamp(22px,5.5vw,28px);line-height:1.15;letter-spacing:-.02em;margin:4px 0 12px}
+.detay .ozet{color:var(--gri);font-size:16px;line-height:1.5;margin:14px 0 0}
+.detay h3{font-size:16px;margin:22px 0 10px}
+.detay ul{list-style:none;margin:0;padding:0}
+.detay li{position:relative;padding:9px 0 9px 30px;border-bottom:1px solid #F0EEE9;font-size:16px;line-height:1.45}
+.detay li:last-child{border-bottom:0}
+.detay li::before{content:'';position:absolute;left:2px;top:12px;width:18px;height:18px;border-radius:50%;background:var(--ana-acik) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23115E59' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat}
+.detay .bolge-satir{margin-top:18px;font-size:14px;color:var(--gri)}
+.detay .bolge-satir b{color:var(--yazi)}
+.eylem{display:flex;gap:10px;margin-top:20px}
+.eylem .btn{flex:1}
+.eylem .paylas{flex:0 0 auto;width:auto;padding:0 16px}
+
+/* Form */
+.form{background:#fff;border:1.5px solid var(--ana);border-radius:18px;padding:20px 18px;scroll-margin-top:12px}
+.form h2{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+.form .alt-yazi{color:var(--gri);font-size:14px;margin:0 0 6px}
+.form label{margin-top:18px}
+.form label small{font-weight:400;color:var(--gri2)}
+.zorunlu{color:var(--hata)}
+.secenekler{display:flex;flex-wrap:wrap;gap:8px}
+.secenek{position:relative}
+.secenek input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.secenek span{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 16px;border:1.5px solid var(--cizgi);border-radius:999px;background:#fff;font-size:15px;font-weight:600;cursor:pointer;user-select:none}
+.secenek input:checked+span{background:var(--yazi);border-color:var(--yazi);color:#fff}
+.secenek input:checked+span::before{content:'';width:14px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232DD4BF' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat}
+.secenek input:focus-visible+span{box-shadow:0 0 0 3px rgba(15,118,110,.3)}
+.tumu{border:0;background:none;color:var(--ana-koyu);font-weight:700;font-size:14px;padding:4px 0;min-height:36px;cursor:pointer;margin-top:4px}
+.alan-hata{color:var(--hata);font-size:13px;font-weight:600;margin-top:6px;display:none}
+.hatali .alan-hata{display:block}
+.hatali input,.hatali select{border-color:var(--hata)}
+.hatali .secenek span{border-color:#F3C4C4}
+.onay{display:flex;gap:12px;align-items:flex-start;margin-top:22px;font-weight:400;font-size:14px;line-height:1.45;cursor:pointer}
+.onay input{margin-top:1px}
+.kvkk{margin-top:8px;font-size:13px;color:var(--gri);line-height:1.5}
+.kvkk summary{cursor:pointer;font-weight:600;color:var(--ana-koyu);min-height:32px;display:flex;align-items:center}
+.gizli-alan{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.form .gonder{margin-top:22px}
+.donus-notu{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px;color:var(--gri);line-height:1.45}
+.donus-notu svg{width:18px;height:18px;flex:0 0 auto;color:var(--ana);margin-top:1px}
+
+/* Başarılı */
+.tamam{background:#fff;border:1.5px solid var(--cizgi);border-radius:18px;padding:30px 20px;text-align:center}
+.tamam .daire{width:72px;height:72px;border-radius:50%;background:var(--ana);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.tamam .daire svg{width:38px;height:38px}
+.tamam h2{font-size:24px;margin:0 0 8px}
+.tamam p{color:var(--gri);font-size:16px;line-height:1.5;max-width:420px;margin:0 auto 10px}
+.tamam .btn{max-width:360px;margin:10px auto 0}
+
+.b-alt{border-top:1px solid var(--cizgi);background:#fff;padding:22px 0 calc(26px + env(safe-area-inset-bottom,0px));font-size:14px}
+.b-alt p{margin:0 0 8px}
+.b-alt a{color:var(--ana-koyu);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

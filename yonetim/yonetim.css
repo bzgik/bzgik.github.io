@@ -126,3 +126,24 @@ body.secim-var{padding-bottom:150px}
 
 .liste-secenek label.pasif{opacity:.45;cursor:default}
 .btn:disabled{opacity:.5;cursor:default}
+/* Başvurular ve ilanlar */
+.bv-link .link-kutu{flex-wrap:wrap}
+.bv-link .link-kutu input{flex:1 1 220px;width:auto}
+.bv-kart{padding:16px}
+.bv-kart.yeni{border-color:#A5B4FC}
+.bv-ust{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.bv-ad{min-width:0}
+.bv-ad b{display:block;font-size:17px;line-height:1.25}
+.bv-ad span{display:block;font-size:13px;color:var(--gri);margin-top:3px}
+.bv-durum{width:auto;min-height:40px;font-size:14px;font-weight:700;padding:6px 10px;border-radius:999px;border:0;flex:0 0 auto;cursor:pointer}
+.bv-durum.c-odendi{color:#fff}
+.bv-bilgi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0 14px;font-size:14.5px}
+.bv-bilgi dt{color:var(--gri);font-weight:600}
+.bv-bilgi dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.bv-bilgi a{color:inherit;font-weight:700}
+.bv-ynot{background:var(--uyari-acik);padding:2px 8px;border-radius:8px}
+.bv-kart .islem,.il-kart .islem{flex-wrap:wrap}
+.il-kart.kapali{opacity:.72}
+.y-alt .ic{grid-template-columns:repeat(6,1fr)}
+@media (max-width:380px){.y-alt button{font-size:10.5px}}
+@media (max-width:640px){.bv-link .link-kutu input{flex-basis:100%}.bv-link .link-kutu .btn{flex:1}}

@@ -1,4 +1,4 @@
-/* BZG Yönetim paneli (sürüm 2) */
+/* BZG Yönetim paneli (sürüm 3: iş ilanları ve başvurular) */
 var $app = document.getElementById('app');
 var YT = 'bzg_yonetici_token';
 var Y = {
@@ -6,6 +6,8 @@ var Y = {
   p: { veri: null, aralik: 'bugun', bas: '', bit: '', durum: 'aktif', kurye: '', ilce: '', ara: '', secili: {}, goster: 200, yukleniyor: false, hata: '',
     gorunum: depo.al('bzg_p_gorunum') || 'liste', acik: {}, plan: {} },
   b: { veri: null, yukleniyor: false, hata: '', ara: '', ilce: '' }, kGorunum: 'liste',
+  bv: { veri: null, yukleniyor: false, hata: '', durum: 'Yeni', ilan: '', ara: '', gorunum: 'basvuru', goster: 150 },
+  il: { veri: null, yukleniyor: false, hata: '' },
   h: { veri: null, katman: { kurye: true, teslim: true, paket: false }, odak: null, zaman: null, konumlaniyor: false }
 };
 function token() { return depo.al(YT); }
@@ -28,7 +30,7 @@ function girisEkrani() {
     }).catch(function (e) { bitti(); hataGoster(document.getElementById('yHata'), e); });
   });
 }
-function oturumBitti() { depo.sil(YT); Y.veri = null; Y.p.veri = null; modalKapat(); girisEkrani(); }
+function oturumBitti() { depo.sil(YT); Y.veri = null; Y.p.veri = null; Y.bv.veri = null; Y.il.veri = null; modalKapat(); girisEkrani(); }
 function hataIsle(e, el) {
   if (oturumHatasi(e)) { oturumBitti(); return true; }
   if (el !== false) hataGoster(el, e);
@@ -73,7 +75,8 @@ function ciz() {
   var po = d.paketOzet || {};
   var aktifPaket = (po.depoda || 0) + (po.kuryede || 0) + (po.dagitimda || 0) + (po.olmadi || 0);
   var sekmeler = [['harita', 'Harita', IK.harita, d.sahada.length, 'Canlı harita'], ['paketler', 'Paketler', IK.paket, aktifPaket],
-    ['mesailer', 'Mesailer', IK.saat, d.ozet.bekleyen], ['kuryeler', 'Kuryeler', IK.kurye, 0], ['odemeler', 'Ödemeler', IK.cuzdan, 0]];
+    ['mesailer', 'Mesailer', IK.saat, d.ozet.bekleyen], ['kuryeler', 'Kuryeler', IK.kurye, 0], ['odemeler', 'Ödemeler', IK.cuzdan, 0],
+    ['basvurular', 'Başvuru', IK.form, d.basvuruYeni || 0, 'Başvurular']];
   // Geniş ekranda üstte sekmeler, telefonda altta simgeli menü
   h += '<div class="sekme ust-sekme">' + sekmeler.map(function (s) {
     return '<button data-is="ySekme" data-s="' + s[0] + '" class="' + (Y.sekme === s[0] ? 'aktif' : '') + '">' + esc(s[4] || s[1]) + (s[3] ? ' (' + s[3] + ')' : '') + '</button>';
@@ -84,7 +87,7 @@ function ciz() {
   }).join('') + '</div></nav>';
   if (Y.sekme === 'kuryeler') h += kuryeToggleHtml();
   if (Y.sekme === 'mesailer' || (Y.sekme === 'kuryeler' && Y.kGorunum !== 'bolge') || Y.sekme === 'odemeler') h += donemHtml();
-  h += ({ harita: yHarita, paketler: yPaketler, mesailer: yMesailer, kuryeler: yKuryeler, odemeler: yOdemeler, ayarlar: yAyarlar }[Y.sekme] || yHarita)();
+  h += ({ harita: yHarita, paketler: yPaketler, mesailer: yMesailer, kuryeler: yKuryeler, odemeler: yOdemeler, ayarlar: yAyarlar, basvurular: yBasvurular }[Y.sekme] || yHarita)();
   h += '</div>';
   $app.innerHTML = h;
   window.scrollTo(0, y);
@@ -1096,6 +1099,201 @@ function sifreModal(id, ad) {
 }
 
 /* ================================================================= */
+/* İş ilanları ve başvurular (sunucu sürüm 8)                         */
+/* ================================================================= */
+var BV_SIRA = ['Yeni', 'Arandı', 'Olumlu', 'Olumsuz', 'İşe başladı'];
+var BV_RENK = { 'Yeni': 'c-acik', 'Arandı': 'c-bekliyor', 'Olumlu': 'c-onay', 'Olumsuz': 'c-red', 'İşe başladı': 'c-odendi' };
+var ARAC_TIPLERI = ['Binek', 'Doblo', 'Panelvan', 'Kamyonet', 'Motosiklet'];
+function basvuruVar() { return Y.veri && Y.veri.surum >= 8; }
+function basvurularYukle() {
+  if (!basvuruVar()) return Promise.resolve();
+  Y.bv.yukleniyor = true; Y.bv.hata = '';
+  return api('basvurular', token()).then(function (r) {
+    Y.bv.veri = r; Y.bv.yukleniyor = false; yeniSayGuncelle();
+    if (Y.sekme === 'basvurular') ciz();
+  }).catch(function (e) {
+    Y.bv.yukleniyor = false;
+    if (!hataIsle(e, false)) { Y.bv.hata = hataMetni(e); if (Y.sekme === 'basvurular') ciz(); }
+  });
+}
+function ilanlarYukle() {
+  if (!basvuruVar()) return Promise.resolve();
+  Y.il.yukleniyor = true; Y.il.hata = '';
+  return api('ilanYonetim', token()).then(function (r) {
+    Y.il.veri = r; Y.il.yukleniyor = false;
+    if (Y.sekme === 'basvurular') ciz();
+  }).catch(function (e) {
+    Y.il.yukleniyor = false;
+    if (!hataIsle(e, false)) { Y.il.hata = hataMetni(e); if (Y.sekme === 'basvurular') ciz(); }
+  });
+}
+function yeniSayGuncelle() {
+  if (!Y.bv.veri || !Y.veri) return;
+  Y.veri.basvuruYeni = Y.bv.veri.basvurular.filter(function (b) { return b.durum === 'Yeni'; }).length;
+}
+function basvuruToggleHtml() {
+  return '<div class="gorunum-sec"><button class="' + (Y.bv.gorunum === 'basvuru' ? 'aktif' : '') + '" data-is="bvGorunum" data-g="basvuru">' + IK.form + ' Başvurular</button>' +
+    '<button class="' + (Y.bv.gorunum === 'ilan' ? 'aktif' : '') + '" data-is="bvGorunum" data-g="ilan">' + IK.dosya + ' İlanlar</button></div>';
+}
+function yBasvurular() {
+  if (!basvuruVar()) return '<div class="uyari-bant">İş ilanları ve başvurular için sunucu kodunun güncellenmesi gerekiyor (sürüm 8). Kod dosyasını yapıştırıp yeni sürümü dağıttığında burası açılır.</div>';
+  return basvuruToggleHtml() + (Y.bv.gorunum === 'ilan' ? yIlanlar() : yBasvuruListe());
+}
+function linkSatiri(link, tablo) {
+  return '<div class="kart bv-link"><label for="lBasvuru" style="margin-top:0">Başvuru sayfası (ilanlarda, Instagram biyografisinde, WhatsApp\'ta paylaşın)</label>' +
+    '<div class="link-kutu"><input id="lBasvuru" readonly value="' + esc(link) + '"><button class="btn ikincil kucuk" data-is="kopyala" data-hedef="lBasvuru">Kopyala</button>' +
+    '<a class="btn ikincil kucuk" href="' + esc(link) + '" target="_blank" rel="noopener">Aç</a></div>' +
+    (tablo ? '<a class="metin-btn" href="' + esc(tablo) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px">Başvurular Drive\'da: "BZG İş Başvuruları" tablosunu aç</a>' : '') + '</div>';
+}
+function filtreliBasvurular() {
+  var q = sade(Y.bv.ara);
+  return Y.bv.veri.basvurular.filter(function (b) {
+    if (Y.bv.durum !== 'hepsi' && b.durum !== Y.bv.durum) return false;
+    if (Y.bv.ilan && b.ilanId !== Y.bv.ilan) return false;
+    if (q && sade([b.ad, b.tel, b.model, b.arac, b.bolgeler.join(' '), b.ilan].join(' ')).indexOf(q) < 0 && telDuz(b.tel).indexOf(q.replace(/\D/g, '') || '§') < 0) return false;
+    return true;
+  });
+}
+function yBasvuruListe() {
+  if (Y.bv.hata) return '<div class="hata-mesaj">' + esc(Y.bv.hata) + '</div><button class="btn mt" data-is="bvYenile" style="max-width:300px">Tekrar dene</button>';
+  if (!Y.bv.veri) { if (!Y.bv.yukleniyor) setTimeout(basvurularYukle, 0); return '<div class="yukleniyor"><span class="donuyor"></span></div>'; }
+  var hepsi = Y.bv.veri.basvurular;
+  var h = linkSatiri(Y.bv.veri.basvuruLink, Y.bv.veri.tabloUrl);
+  var say = function (d) { return hepsi.filter(function (b) { return b.durum === d; }).length; };
+  h += '<div class="filtre kaydir">' + BV_SIRA.map(function (d) { return [d, d, say(d)]; }).concat([['hepsi', 'Tümü', hepsi.length]]).map(function (x) {
+    return '<button class="on ' + (Y.bv.durum === x[0] ? 'aktif' : '') + '" data-is="bvDurum" data-d="' + esc(x[0]) + '">' + esc(x[1]) + '<small>' + x[2] + '</small></button>';
+  }).join('') + '</div>';
+  var ilanlar = {}; hepsi.forEach(function (b) { if (b.ilanId) ilanlar[b.ilanId] = b.ilan; });
+  h += '<div class="filtre"><input id="bvAra" type="search" placeholder="Ad, telefon, araç veya bölge ara" value="' + esc(Y.bv.ara) + '" style="max-width:340px">' +
+    '<select id="bvIlan" aria-label="İlan" style="width:auto;max-width:100%;min-height:40px;font-size:14px;padding:6px 10px"><option value="">Tüm ilanlar</option>' + Object.keys(ilanlar).map(function (id) {
+      return '<option value="' + esc(id) + '"' + (Y.bv.ilan === id ? ' selected' : '') + '>' + esc(ilanlar[id]) + '</option>';
+    }).join('') + '</select></div>';
+  return h + '<div id="bvListe">' + basvuruListeHtml() + '</div>';
+}
+function basvuruListeHtml() {
+  var l = filtreliBasvurular();
+  if (!l.length) return '<div class="kart bos-mesaj">' + (Y.bv.veri.basvurular.length ? 'Bu filtrede başvuru yok.' : 'Henüz başvuru yok. Başvuru sayfası linkini ilanlarınızda paylaştığınızda gelen başvurular burada ve Drive\'daki tabloda görünür.') + '</div>';
+  var h = l.slice(0, Y.bv.goster).map(function (b) {
+    var tarih = b.tarih ? new Date(b.tarih) : null;
+    var tStr = tarih ? (once(b.tarih) + ' · ' + tarihGoster(bugunStr(tarih)) + ' ' + ('0' + tarih.getHours()).slice(-2) + ':' + ('0' + tarih.getMinutes()).slice(-2)) : '';
+    var ilkAd = b.ad.split(' ')[0];
+    var wa = waLink(b.tel, 'Merhaba ' + ilkAd + ', BZG İnsan Kaynakları\'ndan yazıyorum. "' + b.ilan + '" ilanı için yaptığınız başvuruyu aldık. Uygun olduğunuz bir saatte görüşebilir miyiz?');
+    var waUyg = (b.durum === 'Olumlu' || b.durum === 'İşe başladı') && Y.veri.kuryeLink ? waLink(b.tel, 'Merhaba ' + ilkAd + ', BZG kurye uygulamasına buradan kayıt olabilirsiniz: ' + Y.veri.kuryeLink) : '';
+    return '<div class="kart bv-kart' + (b.durum === 'Yeni' ? ' yeni' : '') + '">' +
+      '<div class="bv-ust"><div class="bv-ad"><b>' + esc(b.ad) + '</b><span>' + esc(b.ilan) + (tStr ? ' · ' + esc(tStr) : '') + '</span></div>' +
+      '<select data-bvdurum="' + esc(b.id) + '" class="bv-durum ' + (BV_RENK[b.durum] || '') + '" aria-label="' + esc(b.ad) + ' başvuru durumu">' + BV_SIRA.map(function (d) {
+        return '<option' + (b.durum === d ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></div>' +
+      '<dl class="bv-bilgi">' +
+      '<dt>Telefon</dt><dd>' + (telLink(b.tel) ? '<a href="' + esc(telLink(b.tel)) + '">' + esc(telGoster(b.tel)) + '</a>' : esc(b.tel)) + '</dd>' +
+      '<dt>Araç</dt><dd>' + esc([b.arac, b.model, b.yil].filter(function (x) { return x; }).join(' · ')) + '</dd>' +
+      (b.bolgeler.length ? '<dt>Bölgeler</dt><dd>' + esc(b.bolgeler.join(', ')) + '</dd>' : '') +
+      (b.deneyim ? '<dt>Deneyim</dt><dd>' + esc(b.deneyim) + '</dd>' : '') +
+      (b.basla ? '<dt>Başlama</dt><dd>' + esc(b.basla) + '</dd>' : '') +
+      (b.not ? '<dt>Adayın notu</dt><dd>' + esc(b.not) + '</dd>' : '') +
+      (b.ynot ? '<dt>Notunuz</dt><dd class="bv-ynot">' + esc(b.ynot) + '</dd>' : '') + '</dl>' +
+      '<div class="islem">' + (telLink(b.tel) ? '<a class="btn kucuk" href="' + esc(telLink(b.tel)) + '">' + IK.tel + ' Ara</a>' : '') +
+      (wa ? '<a class="btn ikincil kucuk" href="' + esc(wa) + '" target="_blank" rel="noopener">' + IK.whatsapp + ' WhatsApp</a>' : '') +
+      (waUyg ? '<a class="btn ikincil kucuk" href="' + esc(waUyg) + '" target="_blank" rel="noopener">Uygulama linki gönder</a>' : '') +
+      '<button class="btn ikincil kucuk" data-is="bvNot" data-id="' + esc(b.id) + '">' + IK.kalem + ' Not</button>' +
+      '<button class="btn kirmizi-cizgi kucuk" data-is="bvSil" data-id="' + esc(b.id) + '" aria-label="Başvuruyu sil">' + IK.cop + '</button></div></div>';
+  }).join('');
+  if (l.length > Y.bv.goster) h += '<button class="btn ikincil" data-is="bvDaha">' + (l.length - Y.bv.goster) + ' başvuru daha göster</button>';
+  return h;
+}
+function basvuruBul(id) { return Y.bv.veri ? Y.bv.veri.basvurular.filter(function (b) { return b.id === id; })[0] : null; }
+function bvListeYenile() { var l = document.getElementById('bvListe'); if (l) l.innerHTML = basvuruListeHtml(); }
+function basvuruDurumKaydet(id, durum, el) {
+  var b = basvuruBul(id); if (!b) return;
+  var eski = b.durum; b.durum = durum;
+  if (el) el.className = 'bv-durum ' + (BV_RENK[durum] || '');
+  yeniSayGuncelle();
+  api('basvuruGuncelle', token(), id, { durum: durum }).then(function () {
+    bildir(b.ad + ': ' + durum);
+    ciz();
+  }).catch(function (e) { b.durum = eski; yeniSayGuncelle(); if (!hataIsle(e, false)) bildir(hataMetni(e)); ciz(); });
+}
+function basvuruNotModal(id) {
+  var b = basvuruBul(id); if (!b) return;
+  modalAc('<h2 style="padding-right:44px">Not – ' + esc(b.ad) + '</h2><p class="soluk">Sadece yönetim görür; Drive\'daki tabloda "Yönetici Notu" sütununa yazılır.</p>' +
+    '<label for="bvNotAlan">Not</label><textarea id="bvNotAlan" maxlength="500" placeholder="Örn. Pazartesi depoya gelecek, aracı 2019 Doblo">' + esc(b.ynot) + '</textarea>' +
+    '<button class="btn mt" id="mBvNot">Kaydet</button><button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mHata"></div>', { alt: false });
+  document.getElementById('mBvNot').addEventListener('click', function () {
+    var bitti = mesgul(this, 'Kaydediliyor…'), not = document.getElementById('bvNotAlan').value.trim();
+    api('basvuruGuncelle', token(), id, { not: not }).then(function () { b.ynot = not; modalKapat(); bildir('Not kaydedildi'); bvListeYenile(); })
+      .catch(function (e) { bitti(); if (!hataIsle(e, false)) hataGoster(document.getElementById('mHata'), e); });
+  });
+}
+
+/* ---------- İlanlar ---------- */
+function yIlanlar() {
+  if (Y.il.hata) return '<div class="hata-mesaj">' + esc(Y.il.hata) + '</div><button class="btn mt" data-is="ilYenile" style="max-width:300px">Tekrar dene</button>';
+  if (!Y.il.veri) { if (!Y.il.yukleniyor) setTimeout(ilanlarYukle, 0); return '<div class="yukleniyor"><span class="donuyor"></span></div>'; }
+  var l = Y.il.veri.ilanlar;
+  var h = linkSatiri(Y.il.veri.basvuruLink, Y.il.veri.tabloUrl);
+  h += '<div class="filtre"><button class="btn kucuk" data-is="ilYeni">' + IK.arti + ' Yeni ilan</button>' +
+    '<span class="soluk">' + l.filter(function (x) { return x.durum === 'Yayında'; }).length + ' ilan yayında, ' + l.filter(function (x) { return x.durum !== 'Yayında'; }).length + ' kapalı</span></div>';
+  if (!l.length) return h + '<div class="kart bos-mesaj">Henüz ilan yok. "Yeni ilan" ile ekleyin.</div>';
+  return h + l.map(function (x) {
+    var yay = x.durum === 'Yayında';
+    return '<div class="kart il-kart' + (yay ? '' : ' kapali') + '"><div class="bv-ust"><div class="bv-ad">' + (x.firma ? '<span style="font-weight:700;color:var(--ana-koyu)">' + esc(x.firma) + '</span>' : '') +
+      '<b>' + esc(x.baslik) + '</b><span>' + esc([x.konum, x.ucret, x.araclar.join(' · ')].filter(function (s) { return s; }).join(' · ')) + '</span></div>' +
+      '<span class="chip ' + (yay ? 'c-onay' : 'c-pasif') + '">' + (yay ? 'Yayında' : 'Kapalı') + '</span></div>' +
+      (x.ozet ? '<p class="soluk" style="margin:8px 0 0">' + esc(x.ozet) + '</p>' : '') +
+      '<div class="islem" style="margin-top:12px"><button class="btn kucuk" data-is="ilBasvurular" data-id="' + esc(x.id) + '">' + x.basvuru + ' başvuru' + (x.yeni ? ' · ' + x.yeni + ' yeni' : '') + '</button>' +
+      '<button class="btn ikincil kucuk" data-is="ilDuzenle" data-id="' + esc(x.id) + '">' + IK.kalem + ' Düzenle</button>' +
+      '<button class="btn ikincil kucuk" data-is="ilKopya" data-u="' + esc(Y.il.veri.basvuruLink + '?i=' + encodeURIComponent(x.id)) + '">' + IK.kopya + ' İlan linki</button>' +
+      '<button class="btn ikincil kucuk" data-is="ilDurum" data-id="' + esc(x.id) + '" data-d="' + (yay ? 'Kapalı' : 'Yayında') + '">' + (yay ? 'Yayından kaldır' : 'Yayınla') + '</button>' +
+      '<button class="btn kirmizi-cizgi kucuk" data-is="ilSil" data-id="' + esc(x.id) + '" aria-label="İlanı sil">' + IK.cop + '</button></div></div>';
+  }).join('');
+}
+function ilanBulY(id) { return Y.il.veri ? Y.il.veri.ilanlar.filter(function (x) { return x.id === id; })[0] : null; }
+function ilanModal(id) {
+  var x = id ? ilanBulY(id) : null;
+  x = x || { baslik: '', firma: '', konum: 'İstanbul · Avrupa Yakası', ucret: '', ozet: '', detay: 'İş detayı ve şartlar:\n', bolgeler: [], araclar: ['Binek', 'Doblo', 'Panelvan'], durum: 'Yayında', sira: (Y.il.veri ? Y.il.veri.ilanlar.length + 1 : 1) };
+  var diger = x.araclar.filter(function (a) { return ARAC_TIPLERI.indexOf(a) < 0; });
+  modalAc('<h2 style="padding-right:44px">' + (id ? 'İlanı düzenle' : 'Yeni ilan') + '</h2><form id="fIlan">' +
+    '<label for="iBaslik">İlan başlığı *</label><input id="iBaslik" maxlength="100" value="' + esc(x.baslik) + '" placeholder="Örn. Araçlı Kurye – Birgünde Kargo">' +
+    '<div class="iki"><div><label for="iFirma">Firma</label><input id="iFirma" maxlength="80" value="' + esc(x.firma) + '"></div>' +
+    '<div><label for="iKonum">Konum</label><input id="iKonum" maxlength="80" value="' + esc(x.konum) + '"></div></div>' +
+    '<div class="iki"><div><label for="iUcret">Ücret</label><input id="iUcret" maxlength="60" value="' + esc(x.ucret) + '" placeholder="Örn. Paket başı 40 TL"></div>' +
+    '<div><label for="iSira">Sıra</label><input id="iSira" type="number" min="0" max="999" value="' + esc(x.sira) + '"></div></div>' +
+    '<label for="iOzet">Kısa açıklama (listede görünür)</label><input id="iOzet" maxlength="300" value="' + esc(x.ozet) + '">' +
+    '<label for="iDetay">İş detayı ve şartlar</label><textarea id="iDetay" rows="9" style="min-height:190px">' + esc(x.detay) + '</textarea>' +
+    '<p class="not-kucuk">Her satır ayrı bir madde olur. Sonu iki nokta (:) ile biten satır başlık olur, ör. "Aranan şartlar:".</p>' +
+    '<label for="iBolge">Çalışma bölgeleri (adaylar bunlardan seçer)</label><textarea id="iBolge" rows="3" placeholder="Virgülle ayırın: Bahçelievler, Bakırköy">' + esc(x.bolgeler.join(', ')) + '</textarea>' +
+    '<label>Araç tipleri *</label><div class="liste-secenek il-arac">' + ARAC_TIPLERI.map(function (a) {
+      return '<label style="display:inline-flex;gap:8px;align-items:center;margin:0 14px 8px 0;font-weight:600"><input type="checkbox" name="iArac" value="' + esc(a) + '"' + (x.araclar.indexOf(a) >= 0 ? ' checked' : '') + '> ' + esc(a) + '</label>';
+    }).join('') + '</div><input id="iAracDiger" maxlength="80" value="' + esc(diger.join(', ')) + '" placeholder="Diğer araç tipleri (virgülle)" style="margin-top:4px">' +
+    '<label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:16px"><input id="iYayin" type="checkbox"' + (x.durum === 'Yayında' ? ' checked' : '') + '> Yayında (başvuru sayfasında görünsün)</label>' +
+    '<button class="btn mt" type="submit" id="mIlan">' + (id ? 'Kaydet' : 'İlanı ekle') + '</button><button class="btn ikincil mt8" type="button" data-is="kapat">Vazgeç</button><div id="mHata"></div></form>', { alt: false, genis: true });
+  document.getElementById('fIlan').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var araclar = Array.prototype.map.call(document.querySelectorAll('input[name="iArac"]:checked'), function (c) { return c.value; })
+      .concat(document.getElementById('iAracDiger').value.split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s; }));
+    var bitti = mesgul(document.getElementById('mIlan'), 'Kaydediliyor…');
+    api('ilanKaydet', token(), {
+      id: id || '', baslik: document.getElementById('iBaslik').value, firma: document.getElementById('iFirma').value,
+      konum: document.getElementById('iKonum').value, ucret: document.getElementById('iUcret').value, sira: document.getElementById('iSira').value,
+      ozet: document.getElementById('iOzet').value, detay: document.getElementById('iDetay').value,
+      bolgeler: document.getElementById('iBolge').value, araclar: araclar,
+      durum: document.getElementById('iYayin').checked ? 'Yayında' : 'Kapalı'
+    }).then(function (r) { Y.il.veri = r; modalKapat(); bildir(id ? 'İlan güncellendi' : 'İlan eklendi'); ciz(); })
+      .catch(function (er) { bitti(); if (!hataIsle(er, false)) hataGoster(document.getElementById('mHata'), er); });
+  });
+}
+function ilanIslem(soru, btn, fn, mesaj) {
+  onayModalOzel(soru, btn, function () { return fn().then(function (r) { Y.il.veri = r; modalKapat(); bildir(mesaj); ciz(); }); });
+}
+function onayModalOzel(metin, btnYazi, fn) {
+  modalAc('<p style="font-size:16px;font-weight:600;padding-right:44px">' + metin + '</p><button class="btn mt" id="mEvet">' + esc(btnYazi) + '</button>' +
+    '<button class="btn ikincil mt8" data-is="kapat">Vazgeç</button><div id="mHata"></div>', { alt: false });
+  document.getElementById('mEvet').addEventListener('click', function () {
+    var bitti = mesgul(this, 'İşleniyor…');
+    fn().catch(function (er) { bitti(); if (!hataIsle(er, false)) hataGoster(document.getElementById('mHata'), er); });
+  });
+}
+
+/* ================================================================= */
 /* Olaylar                                                            */
 /* ================================================================= */
 document.getElementById('excelInput').addEventListener('change', function () {
@@ -1109,11 +1307,12 @@ document.addEventListener('click', function (e) {
   var is = b.getAttribute('data-is'), id = b.getAttribute('data-id');
   switch (is) {
     case 'kapat': modalKapat(); break;
-    case 'yYenile': yukle(); if (Y.sekme === 'paketler') paketlerYukle(); if (Y.sekme === 'harita') haritaYenile(); bildir('Güncellendi'); break;
+    case 'yYenile': yukle(); if (Y.sekme === 'paketler') paketlerYukle(); if (Y.sekme === 'harita') haritaYenile(); if (Y.sekme === 'basvurular') { basvurularYukle(); ilanlarYukle(); } bildir('Güncellendi'); break;
     case 'yCikis': oturumBitti(); break;
     case 'ySekme':
       Y.sekme = b.getAttribute('data-s');
       if (Y.sekme === 'paketler' && !Y.p.yukleniyor) paketlerYukle();
+      if (Y.sekme === 'basvurular') { if (!Y.bv.yukleniyor) basvurularYukle(); if (!Y.il.yukleniyor) ilanlarYukle(); }
       ciz(); window.scrollTo(0, 0);
       if (Y.sekme !== 'paketler' && Y.sekme !== 'ayarlar') yukle(true); // güncel veriyle yeniden çiz
       break;
@@ -1227,6 +1426,43 @@ document.addEventListener('click', function (e) {
       break;
     }
     case 'ySifre': sifreModal(id, b.getAttribute('data-ad')); break;
+    /* başvurular ve ilanlar */
+    case 'bvGorunum': Y.bv.gorunum = b.getAttribute('data-g'); if (Y.bv.gorunum === 'ilan' && Y.il.veri && !Y.il.yukleniyor) ilanlarYukle(); else if (Y.bv.gorunum === 'basvuru' && Y.bv.veri && !Y.bv.yukleniyor) basvurularYukle(); ciz(); break;
+    case 'bvYenile': basvurularYukle(); ciz(); break;
+    case 'ilYenile': ilanlarYukle(); ciz(); break;
+    case 'bvDurum': Y.bv.durum = b.getAttribute('data-d'); Y.bv.goster = 150; ciz(); break;
+    case 'bvDaha': Y.bv.goster += 300; bvListeYenile(); break;
+    case 'bvNot': basvuruNotModal(id); break;
+    case 'bvSil': {
+      var bs = basvuruBul(id);
+      if (bs) onayModalOzel(esc(bs.ad) + ' başvurusu silinsin mi? Drive\'daki tablodan da silinir.', 'Sil', function () {
+        return api('basvuruSil', token(), [id]).then(function () {
+          Y.bv.veri.basvurular = Y.bv.veri.basvurular.filter(function (x) { return x.id !== id; });
+          yeniSayGuncelle(); modalKapat(); bildir('Başvuru silindi'); ciz(); Y.il.veri = null;
+        });
+      });
+      break;
+    }
+    case 'ilYeni': ilanModal(''); break;
+    case 'ilDuzenle': ilanModal(id); break;
+    case 'ilBasvurular': Y.bv.gorunum = 'basvuru'; Y.bv.ilan = id; Y.bv.durum = 'hepsi'; ciz(); window.scrollTo(0, 0); break;
+    case 'ilDurum': {
+      var yd = b.getAttribute('data-d'), ix = ilanBulY(id);
+      if (ix) ilanIslem('"' + esc(ix.baslik) + '" ' + (yd === 'Kapalı' ? 'yayından kaldırılsın mı? Başvuru sayfasında görünmez, gelen başvurular durur.' : 'yayınlansın mı?'),
+        yd === 'Kapalı' ? 'Yayından kaldır' : 'Yayınla', function () { return api('ilanDurum', token(), id, yd); }, yd === 'Kapalı' ? 'İlan yayından kaldırıldı' : 'İlan yayında');
+      break;
+    }
+    case 'ilSil': {
+      var iy = ilanBulY(id);
+      if (iy) ilanIslem('"' + esc(iy.baslik) + '" ilanı silinsin mi? Gelen başvurular silinmez.', 'Sil', function () { return api('ilanSil', token(), id); }, 'İlan silindi');
+      break;
+    }
+    case 'ilKopya': {
+      var u = b.getAttribute('data-u');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(function () { bildir('İlan linki kopyalandı'); }, function () { bildir(u, null, null, 9000); });
+      else bildir(u, null, null, 9000);
+      break;
+    }
     case 'kopyala': {
       var inp = document.getElementById(b.getAttribute('data-hedef'));
       var ok = false;
@@ -1245,6 +1481,8 @@ document.addEventListener('click', function (e) {
 document.addEventListener('change', function (e) {
   var t = e.target;
   if (t.id === 'fKurye') { Y.fKurye = t.value; ciz(); }
+  if (t.id === 'bvIlan') { Y.bv.ilan = t.value; bvListeYenile(); }
+  if (t.getAttribute && t.getAttribute('data-bvdurum')) { basvuruDurumKaydet(t.getAttribute('data-bvdurum'), t.value, t); return; }
   if (t.id === 'fDurum') { Y.fDurum = t.value; ciz(); }
   if (t.id === 'pKurye') { Y.p.kurye = t.value; listeYenile(); }
   if (t.id === 'pIlce') { Y.p.ilce = t.value; listeYenile(); }
@@ -1285,6 +1523,7 @@ document.addEventListener('input', function (e) {
     var el = document.getElementById('kAra'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (er) { /* yoksay */ } }
   }
   if (t.id === 'pAra') { Y.p.ara = t.value; Y.p.goster = 200; listeYenile(); }
+  if (t.id === 'bvAra') { Y.bv.ara = t.value; Y.bv.goster = 150; bvListeYenile(); }
   if (t.id === 'bAra') { Y.b.ara = t.value; var bl2 = document.getElementById('bListe'); if (bl2) bl2.innerHTML = bolgeListeHtml(); }
   if (t.id === 'aKu' || t.id === 'aSp') {
     var ku = parseFloat(document.getElementById('aKu').value) || 0, sp = parseFloat(document.getElementById('aSp').value) || 0;

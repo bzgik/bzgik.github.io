@@ -1,5 +1,5 @@
 /**
- * BZG İnsan Kaynakları – Kurye Takip ve Paket Dağıtım (sürüm 7)
+ * BZG İnsan Kaynakları – Kurye Takip, Paket Dağıtım ve İş Başvuruları (sürüm 8)
  * Google Apps Script sunucusu. Ekranlar https://bzgik.github.io adresindedir;
  * bu dosya onlara JSON API olarak hizmet verir (doPost).
  *
@@ -7,7 +7,7 @@
  * sonra Dağıt > Dağıtımları yönet > Düzenle > Yeni sürüm > Dağıt.
  */
 
-var SURUM = 7;
+var SURUM = 8;
 var GEO_SURUM = '3'; // konum bulma yöntemi değişince artar; eski (yanlış olabilecek) konumlar bir kez yeniden hesaplanır
 var TZ = 'Europe/Istanbul';
 var TABLO_ID = '1kQ-FaFz4OmxiRQXftgWlMnYgRvnUL-0fCPYcM8ULr4o'; // "BZG Kurye Takip" Google Tablosu
@@ -83,8 +83,10 @@ var API = {
   paketEkleToplu: paketEkleToplu, paketAta: paketAta, paketGuncelle: paketGuncelle, paketSil: paketSil, paketTopluSil: paketTopluSil,
   yoneticiHarita: yoneticiHarita, paketKonumla: paketKonumla,
   bolgeler: bolgeler, bolgeKaydet: bolgeKaydet, bolgeyeGoreDagit: bolgeyeGoreDagit,
-  // müşteri (herkese açık)
-  takipBilgi: takipBilgi
+  ilanYonetim: ilanYonetim, ilanKaydet: ilanKaydet, ilanDurum: ilanDurum, ilanSil: ilanSil,
+  basvurular: basvurular, basvuruGuncelle: basvuruGuncelle, basvuruSil: basvuruSil,
+  // herkese açık: müşteri takibi, iş ilanları ve başvuru
+  takipBilgi: takipBilgi, ilanlar: ilanlar, basvur: basvur
 };
 
 function doPost(e) {
@@ -769,6 +771,7 @@ function yoneticiVeri(token, bas, bit) {
 
   return {
     surum: SURUM,
+    basvuruYeni: basvuruYeniSay_(),
     ayar: { kuryeUcret: ay.kuryeUcret, sirketPay: ay.sirketPay, onay: ay.onay, varsayilanSifre: ay.sifre === VARSAYILAN_SIFRE,
       destek: ay.destek, teslimFoto: ay.teslimFoto },
     ozet: ozet,
@@ -1273,6 +1276,306 @@ function bolgeyeGoreDagit(token) {
     pYaz_(d.sh, d.rows, degisen);
     return { ok: true, adet: degisen.length, dagilim: dagilim };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* İş ilanları ve başvurular                                           */
+/* Ayrı bir Google Tablosunda tutulur: "BZG İş Başvuruları" (Drive'da) */
+/* ------------------------------------------------------------------ */
+
+var BSAYFA = { ILAN: 'İlanlar', BASVURU: 'Başvurular' };
+var IL = { ID: 0, BASLIK: 1, FIRMA: 2, KONUM: 3, UCRET: 4, OZET: 5, DETAY: 6, BOLGE: 7, ARAC: 8, DURUM: 9, SIRA: 10, OLUSTUR: 11, GUNCEL: 12 };
+var ILAN_BASLIK = ['ID', 'Başlık', 'Firma', 'Konum', 'Ücret', 'Kısa Açıklama', 'İş Detayı ve Şartlar', 'Bölgeler', 'Araç Tipleri',
+  'Durum', 'Sıra', 'Oluşturma', 'Güncelleme'];
+var BV = { ID: 0, TARIH: 1, IID: 2, ILAN: 3, AD: 4, TEL: 5, ARAC: 6, MODEL: 7, YIL: 8, BOLGE: 9, DENEYIM: 10, BASLA: 11, NOT: 12,
+  DURUM: 13, YNOT: 14, GUNCEL: 15, KVKK: 16 };
+var BASVURU_BASLIK = ['ID', 'Başvuru Tarihi', 'İlan ID', 'İlan', 'Ad Soyad', 'Telefon', 'Araç Tipi', 'Araç Marka / Model', 'Model Yılı',
+  'Çalışmak İstediği Bölgeler', 'Kurye Deneyimi', 'Başlayabileceği Zaman', 'Adayın Notu', 'Durum', 'Yönetici Notu', 'Güncelleme', 'KVKK Onayı'];
+var ILAN_DURUM = { YAYIN: 'Yayında', KAPALI: 'Kapalı' };
+var BDURUM = ['Yeni', 'Arandı', 'Olumlu', 'Olumsuz', 'İşe başladı'];
+var DENEYIMLER = ['Var', 'Yok'];
+var BASLAMALAR = ['Hemen', '1 hafta içinde', '2 hafta veya sonra'];
+var KANAL_LINK = 'https://whatsapp.com/channel/0029VbEhT7OElagofNFGOj23';
+var ILAN_ORNEK = {
+  baslik: 'Araçlı Kurye – Birgünde Kargo',
+  firma: 'Birgünde Kargo',
+  konum: 'İstanbul · Avrupa Yakası',
+  ucret: 'Paket başı 40 TL',
+  ozet: 'Kendi aracınla mahalle bazlı kargo dağıtımı. Günlük 80–120 paket, ödemeler aylık.',
+  detay: ['İş detayı ve şartlar:',
+    'Mahalle bazlı dağıtım gerçekleştiriliyor.',
+    'Günlük performansınıza bağlı 80 - 100 - 120 paket atımı gerçekleştiriliyor.',
+    'Ödemeler aylık yapılır.',
+    'Yılbaşı öncesi fiyat paket başı 40 TL; yılbaşı sonrası fiyatlar güncellenecektir.',
+    'Binek, Doblo veya panelvan aracınızla çalışabilirsiniz.',
+    'Aranan şartlar:',
+    'B sınıfı sürücü belgesi',
+    'Akıllı telefon (BZG kurye uygulamasını kullanmak için)'].join('\n'),
+  bolgeler: ['Bahçelievler', 'Bakırköy', 'Zeytinburnu', 'Güngören', 'Bağcılar', 'Esenler', 'Küçükçekmece'],
+  araclar: ['Binek', 'Doblo', 'Panelvan'],
+  durum: ILAN_DURUM.YAYIN,
+  sira: 1
+};
+
+var BSS_ONBELLEK = null;
+/** Başvuru tablosu: ilk kullanımda Drive'da "BZG İş Başvuruları" adıyla kendiliğinden oluşturulur. */
+function bss_() {
+  if (BSS_ONBELLEK) return BSS_ONBELLEK;
+  var p = PropertiesService.getScriptProperties();
+  var ac = function () {
+    var id = p.getProperty('BASVURU_SS_ID');
+    if (!id) return null;
+    try { return SpreadsheetApp.openById(id); } catch (e) { return null; }
+  };
+  var ss = ac();
+  if (!ss) {
+    ss = kilitle_(function () {
+      var x = ac();
+      if (x) return x;
+      var yeni = SpreadsheetApp.create('BZG İş Başvuruları');
+      try { yeni.setSpreadsheetTimeZone(TZ); } catch (e) { /* yoksay */ }
+      p.setProperty('BASVURU_SS_ID', yeni.getId());
+      bKurulum_(yeni);
+      return yeni;
+    });
+  }
+  return (BSS_ONBELLEK = ss);
+}
+
+function bKurulum_(ss) {
+  sayfaHazirla_(ss, BSAYFA.BASVURU, BASVURU_BASLIK);
+  if (!ss.getSheetByName(BSAYFA.ILAN)) {
+    var il = sayfaHazirla_(ss, BSAYFA.ILAN, ILAN_BASLIK);
+    var s = new Date();
+    il.appendRow(ilanSatir_(ILAN_ORNEK, kisaId_(), s, s));
+  }
+  try {
+    ss.getSheets().forEach(function (sh) {
+      var ad = sh.getName();
+      if ((ad === 'Sayfa1' || ad === 'Sheet1') && sh.getLastRow() === 0 && ss.getSheets().length > 2) ss.deleteSheet(sh);
+    });
+  } catch (e) { /* yoksay */ }
+}
+
+function bveri_(ad) {
+  var ss = bss_();
+  var sh = ss.getSheetByName(ad);
+  if (!sh) { bKurulum_(ss); sh = ss.getSheetByName(ad); }
+  var v = sh.getDataRange().getValues();
+  v.shift();
+  var n = ad === BSAYFA.ILAN ? ILAN_BASLIK.length : BASVURU_BASLIK.length;
+  v.forEach(function (r) { while (r.length < n) r.push(''); });
+  return { sh: sh, rows: v };
+}
+
+function s_(v) { return String(v === undefined || v === null ? '' : v).replace(/^'/, '').trim(); }
+function ms_(v) { if (v instanceof Date) return v.getTime(); var t = Date.parse(s_(v)); return isNaN(t) ? 0 : t; }
+function liste_(v) {
+  if (Array.isArray(v)) return v.map(function (x) { return s_(x); }).filter(function (x) { return x; });
+  return s_(v).split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+}
+function satirBulS_(rows, sutun, deger) {
+  var d = String(deger === undefined || deger === null ? '' : deger);
+  for (var i = 0; i < rows.length; i++) if (s_(rows[i][sutun]) === d) return i;
+  return -1;
+}
+
+function ilanSatir_(o, id, olustur, guncel) {
+  return ["'" + id, txt_(o.baslik), txt_(o.firma), txt_(o.konum), txt_(o.ucret), txt_(o.ozet), txt_(o.detay),
+    txt_((o.bolgeler || []).join(', ')), txt_((o.araclar || []).join(', ')), o.durum || ILAN_DURUM.YAYIN, Number(o.sira) || 0, olustur, guncel];
+}
+
+function ilanJson_(r) {
+  return {
+    id: s_(r[IL.ID]), baslik: s_(r[IL.BASLIK]), firma: s_(r[IL.FIRMA]), konum: s_(r[IL.KONUM]), ucret: s_(r[IL.UCRET]),
+    ozet: s_(r[IL.OZET]), detay: String(r[IL.DETAY] === undefined || r[IL.DETAY] === null ? '' : r[IL.DETAY]).replace(/^'/, ''),
+    bolgeler: liste_(r[IL.BOLGE]), araclar: liste_(r[IL.ARAC]),
+    durum: s_(r[IL.DURUM]) === ILAN_DURUM.KAPALI ? ILAN_DURUM.KAPALI : ILAN_DURUM.YAYIN, sira: Number(r[IL.SIRA]) || 0
+  };
+}
+function ilanSirala_(a, b) { return (a.sira - b.sira) || a.baslik.localeCompare(b.baslik, 'tr'); }
+
+/* ---------- Herkese açık: ilanlar ve başvuru ---------- */
+
+/** Başvuru sayfası için yayındaki ilanlar (5 dk önbellekli). */
+function ilanlar() {
+  var c = CacheService.getScriptCache();
+  var x = c.get('ilanlar_v1');
+  if (x) { try { return JSON.parse(x); } catch (e) { /* yeniden oku */ } }
+  var liste = bveri_(BSAYFA.ILAN).rows.filter(function (r) { return s_(r[IL.ID]); }).map(ilanJson_)
+    .filter(function (o) { return o.durum === ILAN_DURUM.YAYIN; }).sort(ilanSirala_);
+  var o = { ilanlar: liste, iletisim: ayarlar_().destek || VARSAYILAN_DESTEK, kanal: KANAL_LINK,
+    secenek: { deneyim: DENEYIMLER, basla: BASLAMALAR } };
+  try { c.put('ilanlar_v1', JSON.stringify(o), 300); } catch (e) { /* yoksay */ }
+  return o;
+}
+
+/** Adayın başvurusu. Aynı numara aynı ilana 24 saat içinde tekrar başvurursa yeni satır açılmaz, kayıt güncellenir. */
+function basvur(v) {
+  v = v || {};
+  if (s_(v.web)) return { ok: true }; // gizli alan doluysa bottur: sessizce yoksay
+  var c = CacheService.getScriptCache();
+  var genel = Number(c.get('bsv_genel') || 0);
+  if (genel >= 60) throw new Error('Şu an çok yoğunuz, lütfen birkaç dakika sonra tekrar deneyin.');
+  var ad = alan_(v.ad, 80);
+  if (ad.length < 3 || ad.split(' ').length < 2) throw new Error('Adını ve soyadını yaz.');
+  var tel = tel_(v.tel);
+  if (!/^05\d{9}$/.test(tel)) throw new Error('Telefon numaranı 05XX XXX XX XX şeklinde yaz.');
+  var tk = 'bsv_t_' + tel, tn = Number(c.get(tk) || 0);
+  if (tn >= 5) throw new Error('Bu numarayla çok fazla başvuru yapıldı. Biraz sonra tekrar dene.');
+  var ilanId = alan_(v.ilanId, 20), ilan = null;
+  bveri_(BSAYFA.ILAN).rows.forEach(function (r) { if (s_(r[IL.ID]) === ilanId) ilan = ilanJson_(r); });
+  if (!ilan || ilan.durum !== ILAN_DURUM.YAYIN) throw new Error('Bu ilan artık yayında değil. Sayfayı yenileyip başka bir ilan seç.');
+  var arac = alan_(v.arac, 40);
+  if (!arac) throw new Error('Araç tipini seç.');
+  if (ilan.araclar.length && ilan.araclar.indexOf(arac) < 0) throw new Error('Araç tipini listeden seç.');
+  var model = alan_(v.model, 60);
+  if (model.length < 2) throw new Error('Aracının marka ve modelini yaz.');
+  var yil = alan_(v.yil, 12);
+  var yilN = Number(yil), buYil = Number(fmt_(new Date(), 'yyyy'));
+  if (!(yil === 'Daha eski' || (/^\d{4}$/.test(yil) && yilN >= 1950 && yilN <= buYil + 1))) throw new Error('Aracının model yılını seç.');
+  var bolgeler = liste_(Array.isArray(v.bolgeler) ? v.bolgeler.slice(0, 50) : []).map(function (x) { return alan_(x, 40); })
+    .filter(function (x) { return !ilan.bolgeler.length || ilan.bolgeler.indexOf(x) >= 0; });
+  if (ilan.bolgeler.length && !bolgeler.length) throw new Error('Çalışmak istediğin en az bir bölge seç.');
+  var deneyim = DENEYIMLER.indexOf(String(v.deneyim)) >= 0 ? String(v.deneyim) : '';
+  var basla = BASLAMALAR.indexOf(String(v.basla)) >= 0 ? String(v.basla) : '';
+  if (v.kvkk !== true) throw new Error('Devam etmek için kişisel verilerinin işlenmesine onay ver.');
+  var not = alan_(v.not, 500);
+  return kilitle_(function () {
+    var d = bveri_(BSAYFA.BASVURU), simdi = new Date(), i = -1;
+    for (var j = d.rows.length - 1; j >= 0; j--) {
+      var r = d.rows[j];
+      if (tel_(s_(r[BV.TEL])) === tel && s_(r[BV.IID]) === ilan.id) { if (simdi.getTime() - ms_(r[BV.TARIH]) < 86400000) i = j; break; }
+    }
+    var eski = i >= 0 ? d.rows[i] : null;
+    var satir = ["'" + (eski ? s_(eski[BV.ID]) : kisaId_()), eski ? eski[BV.TARIH] : simdi, "'" + ilan.id, txt_(ilan.baslik), txt_(ad), "'" + tel,
+      txt_(arac), txt_(model), "'" + yil, txt_(bolgeler.join(', ')), deneyim, basla, txt_(not),
+      eski ? (s_(eski[BV.DURUM]) || 'Yeni') : 'Yeni', eski ? eski[BV.YNOT] : '', simdi, simdi];
+    if (eski) d.sh.getRange(i + 2, 1, 1, satir.length).setValues([satir]);
+    else d.sh.appendRow(satir);
+    c.put(tk, String(tn + 1), 3600);
+    c.put('bsv_genel', String(genel + 1), 600);
+    c.remove('bsv_sayi');
+    return { ok: true, guncellendi: !!eski };
+  });
+}
+
+/* ---------- Yönetim: ilanlar ve başvurular ---------- */
+
+function ilanYonetim(token) {
+  yoneticiKontrol_(token);
+  var say = {}, yeni = {};
+  bveri_(BSAYFA.BASVURU).rows.forEach(function (r) {
+    var k = s_(r[BV.IID]); if (!k) return;
+    say[k] = (say[k] || 0) + 1;
+    if ((s_(r[BV.DURUM]) || 'Yeni') === 'Yeni') yeni[k] = (yeni[k] || 0) + 1;
+  });
+  var liste = bveri_(BSAYFA.ILAN).rows.filter(function (r) { return s_(r[IL.ID]); }).map(function (r) {
+    var o = ilanJson_(r); o.basvuru = say[o.id] || 0; o.yeni = yeni[o.id] || 0; return o;
+  }).sort(ilanSirala_);
+  return { ilanlar: liste, tabloUrl: bss_().getUrl(), basvuruLink: SITE + '/basvuru/' };
+}
+
+function ilanKaydet(token, x) {
+  yoneticiKontrol_(token);
+  x = x || {};
+  var o = {
+    baslik: alan_(x.baslik, 100), firma: alan_(x.firma, 80), konum: alan_(x.konum, 80), ucret: alan_(x.ucret, 60), ozet: alan_(x.ozet, 300),
+    detay: String(x.detay === undefined || x.detay === null ? '' : x.detay).replace(/\r/g, '').split('\n')
+      .map(function (l) { return alan_(l, 300); }).filter(function (l) { return l; }).slice(0, 40).join('\n'),
+    bolgeler: liste_(x.bolgeler).map(function (b) { return alan_(b, 40); }).filter(function (b) { return b; }).slice(0, 40),
+    araclar: liste_(x.araclar).map(function (b) { return alan_(b, 40); }).filter(function (b) { return b; }).slice(0, 10),
+    durum: x.durum === ILAN_DURUM.KAPALI ? ILAN_DURUM.KAPALI : ILAN_DURUM.YAYIN,
+    sira: Math.max(0, Math.min(999, Math.round(sayi_(x.sira))))
+  };
+  if (o.baslik.length < 3) throw new Error('İlan başlığını yaz.');
+  if (!o.araclar.length) throw new Error('En az bir araç tipi seç.');
+  kilitle_(function () {
+    var d = bveri_(BSAYFA.ILAN), simdi = new Date();
+    var i = x.id ? satirBulS_(d.rows, IL.ID, x.id) : -1;
+    if (x.id && i < 0) throw new Error('İlan bulunamadı. Sayfayı yenileyin.');
+    if (i >= 0) d.sh.getRange(i + 2, 1, 1, ILAN_BASLIK.length).setValues([ilanSatir_(o, s_(d.rows[i][IL.ID]), d.rows[i][IL.OLUSTUR] || simdi, simdi)]);
+    else d.sh.appendRow(ilanSatir_(o, kisaId_(), simdi, simdi));
+  });
+  CacheService.getScriptCache().remove('ilanlar_v1');
+  return ilanYonetim(token);
+}
+
+function ilanDurum(token, id, durum) {
+  yoneticiKontrol_(token);
+  if (durum !== ILAN_DURUM.YAYIN && durum !== ILAN_DURUM.KAPALI) throw new Error('Geçersiz durum.');
+  kilitle_(function () {
+    var d = bveri_(BSAYFA.ILAN), i = satirBulS_(d.rows, IL.ID, id);
+    if (i < 0) throw new Error('İlan bulunamadı. Sayfayı yenileyin.');
+    d.sh.getRange(i + 2, IL.DURUM + 1).setValue(durum);
+    d.sh.getRange(i + 2, IL.GUNCEL + 1).setValue(new Date());
+  });
+  CacheService.getScriptCache().remove('ilanlar_v1');
+  return ilanYonetim(token);
+}
+
+function ilanSil(token, id) {
+  yoneticiKontrol_(token);
+  kilitle_(function () {
+    var d = bveri_(BSAYFA.ILAN), i = satirBulS_(d.rows, IL.ID, id);
+    if (i < 0) throw new Error('İlan bulunamadı. Sayfayı yenileyin.');
+    satirlariSil_(d.sh, [i]);
+  });
+  CacheService.getScriptCache().remove('ilanlar_v1');
+  return ilanYonetim(token);
+}
+
+function basvurular(token) {
+  yoneticiKontrol_(token);
+  var liste = bveri_(BSAYFA.BASVURU).rows.filter(function (r) { return s_(r[BV.ID]); }).map(function (r) {
+    return {
+      id: s_(r[BV.ID]), tarih: ms_(r[BV.TARIH]), ilanId: s_(r[BV.IID]), ilan: s_(r[BV.ILAN]), ad: s_(r[BV.AD]), tel: s_(r[BV.TEL]),
+      arac: s_(r[BV.ARAC]), model: s_(r[BV.MODEL]), yil: s_(r[BV.YIL]), bolgeler: liste_(r[BV.BOLGE]), deneyim: s_(r[BV.DENEYIM]),
+      basla: s_(r[BV.BASLA]), not: s_(r[BV.NOT]), durum: BDURUM.indexOf(s_(r[BV.DURUM])) >= 0 ? s_(r[BV.DURUM]) : 'Yeni',
+      ynot: s_(r[BV.YNOT]), guncel: ms_(r[BV.GUNCEL])
+    };
+  });
+  liste.sort(function (a, b) { return b.tarih - a.tarih; });
+  return { basvurular: liste.slice(0, 3000), durumlar: BDURUM, tabloUrl: bss_().getUrl(), basvuruLink: SITE + '/basvuru/' };
+}
+
+function basvuruGuncelle(token, id, x) {
+  yoneticiKontrol_(token);
+  x = x || {};
+  if (x.durum !== undefined && BDURUM.indexOf(x.durum) < 0) throw new Error('Geçersiz durum.');
+  return kilitle_(function () {
+    var d = bveri_(BSAYFA.BASVURU), i = satirBulS_(d.rows, BV.ID, id);
+    if (i < 0) throw new Error('Başvuru bulunamadı. Sayfayı yenileyin.');
+    if (x.durum !== undefined) d.sh.getRange(i + 2, BV.DURUM + 1).setValue(x.durum);
+    if (x.not !== undefined) d.sh.getRange(i + 2, BV.YNOT + 1).setValue(txt_(alan_(x.not, 500)));
+    d.sh.getRange(i + 2, BV.GUNCEL + 1).setValue(new Date());
+    CacheService.getScriptCache().remove('bsv_sayi');
+    return { ok: true };
+  });
+}
+
+function basvuruSil(token, idler) {
+  yoneticiKontrol_(token);
+  var set = kume_(idler);
+  return kilitle_(function () {
+    var d = bveri_(BSAYFA.BASVURU), sil = [];
+    d.rows.forEach(function (r, i) { if (set[s_(r[BV.ID])]) sil.push(i); });
+    satirlariSil_(d.sh, sil);
+    CacheService.getScriptCache().remove('bsv_sayi');
+    return { ok: true, adet: sil.length };
+  });
+}
+
+/** Panel rozetindeki "yeni başvuru" sayısı (2 dk önbellekli; hata olursa panel yine açılır). */
+function basvuruYeniSay_() {
+  try {
+    var c = CacheService.getScriptCache(), x = c.get('bsv_sayi');
+    if (x !== null && x !== undefined) return Number(x) || 0;
+    var n = 0;
+    bveri_(BSAYFA.BASVURU).rows.forEach(function (r) { if (s_(r[BV.ID]) && (s_(r[BV.DURUM]) || 'Yeni') === 'Yeni') n++; });
+    c.put('bsv_sayi', String(n), 120);
+    return n;
+  } catch (e) { return 0; }
 }
 
 /* ------------------------------------------------------------------ */
